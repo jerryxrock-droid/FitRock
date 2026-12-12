@@ -45,4 +45,4 @@ protocol PersonalRecordRepository: DatabaseConnecting {
     func getPersonalRecordEvents(for workoutId: String) throws -> [PersonalRecordEvent]
 }
 
-typealias FitRockRepository = WorkoutRepository & ExerciseRepository & TemplateRepository & PersonalRecordRepository
+typealias RockFitRepository = WorkoutRepository & ExerciseRepository & TemplateRepository & PersonalRecordRepository

@@ -68,7 +68,7 @@ final class TrainingPlanGenerationService {
     private let heatmapCalculator: MuscleHeatmapCalculator
     private let planRepository: TrainingPlanRepository
     private let planEngine: TrainingPlanRecommendationEngine
-    private let healthProvider: HealthMetricsProviding
+    private let preferencesResolver: TrainingPlanPreferenceDefaultsResolver
     private let exerciseCatalogService: ExerciseCatalogProviding
 
     init(
@@ -76,15 +76,28 @@ final class TrainingPlanGenerationService {
         heatmapCalculator: MuscleHeatmapCalculator = MuscleHeatmapCalculator(),
         planRepository: TrainingPlanRepository = UserDefaultsTrainingPlanRepository.shared,
         planEngine: TrainingPlanRecommendationEngine = TrainingPlanRecommendationEngine(),
-        healthProvider: HealthMetricsProviding = HealthKitService.shared,
+        preferencesResolver: TrainingPlanPreferenceDefaultsResolver = TrainingPlanPreferenceDefaultsResolver(),
         exerciseCatalogService: ExerciseCatalogProviding = ExerciseCatalogService()
     ) {
         self.workoutRepository = workoutRepository
         self.heatmapCalculator = heatmapCalculator
         self.planRepository = planRepository
         self.planEngine = planEngine
-        self.healthProvider = healthProvider
+        self.preferencesResolver = preferencesResolver
         self.exerciseCatalogService = exerciseCatalogService
+    }
+
+    func resolvePreferences(_ preferences: TrainingPlanPreferences) throws -> TrainingPlanPreferences {
+        try workoutRepository.connect()
+        let workouts = try workoutRepository.getAllCompletedWorkouts()
+        let heatmapSummary = heatmapCalculator.calculate(workouts: workouts, period: .month)
+        let catalogItems = (try? exerciseCatalogService.loadCatalogItems()) ?? []
+        return preferencesResolver.resolve(
+            savedPreferences: preferences,
+            workouts: workouts,
+            heatmapSummary: heatmapSummary,
+            catalogItems: catalogItems
+        )
     }
 
     func generate(preferences: TrainingPlanPreferences, completion: @escaping (Result<TrainingPlan, Error>) -> Void) {
@@ -93,21 +106,24 @@ final class TrainingPlanGenerationService {
             let workouts = try workoutRepository.getAllCompletedWorkouts()
             let heatmapSummary = heatmapCalculator.calculate(workouts: workouts, period: .month)
             let catalogItems = (try? exerciseCatalogService.loadCatalogItems()) ?? []
+            let resolvedPreferences = preferencesResolver.resolve(
+                savedPreferences: preferences,
+                workouts: workouts,
+                heatmapSummary: heatmapSummary,
+                catalogItems: catalogItems
+            )
 
-            healthProvider.fetchSnapshot { [planEngine, planRepository] snapshot in
-                let plan = planEngine.recommend(
-                    workouts: workouts,
-                    heatmapSummary: heatmapSummary,
-                    preferences: preferences,
-                    healthSnapshot: snapshot,
-                    catalogItems: catalogItems
-                )
-                do {
-                    try planRepository.savePlan(plan)
-                    completion(.success(plan))
-                } catch {
-                    completion(.failure(error))
-                }
+            let plan = planEngine.recommend(
+                workouts: workouts,
+                heatmapSummary: heatmapSummary,
+                preferences: resolvedPreferences,
+                catalogItems: catalogItems
+            )
+            do {
+                try planRepository.savePlan(plan)
+                completion(.success(plan))
+            } catch {
+                completion(.failure(error))
             }
         } catch {
             completion(.failure(error))

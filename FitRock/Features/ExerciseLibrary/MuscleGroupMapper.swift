@@ -1,8 +1,8 @@
 import Foundation
 
-/// Maps MuscleMap's Muscle enum values to FitRock's BodyPart.
+/// Maps MuscleMap's Muscle enum values to RockFit's BodyPart.
 enum MuscleGroupMapper {
-    /// Maps a MuscleMap Muscle to the corresponding FitRock BodyPart.
+    /// Maps a MuscleMap Muscle to the corresponding RockFit BodyPart.
     static func bodyPart(for muscle: Muscle) -> BodyPart? {
         switch muscle {
         case .chest, .upperChest, .lowerChest:

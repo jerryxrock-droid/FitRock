@@ -1,14 +1,26 @@
-# 🪨 FitRock
+# 🪨 RockFit
 
 > **像岩石一样积累每一次训练。**
 > 一款用 SwiftUI 写的离线健身记录 iOS App。
 
-**FitRock 不是又一个云端健身平台**——你的训练数据全部存在本机 SQLite 里，
+**RockFit 不是又一个云端健身平台**——训练记录保存在本机 SQLite，目标、偏好与阶段资料也在本机保存，
 没有账号、没有广告、没有订阅。你只管练，App 只管记。
 
 ---
 
+## 目标驱动训练 · v2026-11-20
+
+训练页以当前目标和本周安排为主线，覆盖分析收进可选详情。四类目标为减脂减重、增肌、提升力量、保持健康；设置经验、次数、时长和环境后先预览，确认才保存。居家区分有哑铃和无器械，沿用排除动作与避免部位。
+
+训练组需明确点击完成，编辑参数不等于完成；结束训练仅保存已完成的有效组。可选感受不会直接修改计划。阶段评估由用户触发，按已结束周的实际关联训练计算执行分；第一周未结束只展示进度，手动标记任务但没有有效训练不计分。下一阶段草稿需确认，原计划归档，评估保留快照。
+
+统计页提供阶段历史及可选手动体重记录；体重不计入执行分。阶段评估、感受和手动体重单独原子存储并排除系统备份，可在阶段历史入口删除。旧计划的可选字段保持向后兼容。完整第三方许可随App打包，在设置中离线阅读。
+
+此处描述实现行为，不代表真机验收或审核通过。具体构建与测试结果见项目内 `审核材料/2026-11-20` 的阅读说明与本地验证记录。
+
 ## ✨ 核心特性
+
+- **指导** — 可跳过的 7 问建档、18 项离线学习内容、收藏与自述学习记录；问卷和训练反馈形成可查看依据的偏好草稿，在训练管理确认后才生效，不自动覆盖现有计划。
 
 - 📅 **月历训练视图** — 7 列表格 + 身体部位彩色点标记，月底一眼看到训练节奏
 - ⏱️ **训练计时 + 自动恢复** — App 启动时检测未完成训练，弹窗询问「恢复」还是「放弃」
@@ -42,8 +54,8 @@
 ## 🏛️ 架构
 
 ```
-FitRock/
-├── App/                  # 入口 (FitRockApp.swift + ContentView.swift)
+RockFit/
+├── App/                  # 入口 (RockFitApp.swift + ContentView.swift)
 │   └── AppState          # 全局未完成训练恢复逻辑
 ├── Core/
 │   ├── Database/         # DatabaseManager facade + Repository protocols + SQLite migration
@@ -57,9 +69,9 @@ FitRock/
 │   ├── Stats/            # 训练历史 + 容量趋势 + PR
 │   └── Settings/         # 设置（目前是版本号占位）
 ├── Shared/               # Theme + HapticManager
-├── Resources/            # Assets + Data JSON + ExerciseImages folder reference
-├── FitRockTests/         # 业务单测、仓储测试、资源一致性测试
-├── FitRockUITests/       # 关键 UI 流程自动化
+├── Resources/            # Assets + 本地动作/器械 JSON；公共动作照片不进入正式 target
+├── RockFitTests/         # 业务单测、仓储测试、资源一致性测试
+├── RockFitUITests/       # 关键 UI 流程自动化
 └── AppIcon/              # 设计资源
 ```
 
@@ -101,7 +113,7 @@ brew install xcodegen
 xcodegen generate
 
 # 4. 用 Xcode 打开
-open FitRock.xcodeproj
+open RockFit.xcodeproj
 ```
 
 **首次运行**会做：
@@ -144,24 +156,24 @@ xcodegen generate
 
 # 编译 App 与测试 target（不需要签名）
 xcodebuild build-for-testing \
-  -project FitRock.xcodeproj \
-  -scheme FitRock \
+  -project RockFit.xcodeproj \
+  -scheme RockFit \
   -destination 'generic/platform=iOS' \
   CODE_SIGNING_ALLOWED=NO
 
 # 单元测试（需要可用 iOS Simulator）
 xcodebuild test \
-  -project FitRock.xcodeproj \
-  -scheme FitRock \
+  -project RockFit.xcodeproj \
+  -scheme RockFit \
   -destination 'platform=iOS Simulator,name=iPhone 15' \
-  -only-testing:FitRockTests
+  -only-testing:RockFitTests
 
 # UI 测试（需要可用 iOS Simulator）
 xcodebuild test \
-  -project FitRock.xcodeproj \
-  -scheme FitRock \
+  -project RockFit.xcodeproj \
+  -scheme RockFit \
   -destination 'platform=iOS Simulator,name=iPhone 15' \
-  -only-testing:FitRockUITests
+  -only-testing:RockFitUITests
 ```
 
 测试覆盖：
@@ -170,12 +182,12 @@ xcodebuild test \
 - `RepositoryTests`：临时 SQLite 训练/动作/模板读写、迁移幂等
 - `LocalExerciseDataServiceTests`：20 个器械、26 个动作、肌群映射、图片引用完整性
 - `ViewModelTests`：动作库过滤、统计错误回落
-- `FitRockUITests`：启动、Tab 导航、训练/动作库/统计冒烟流程
+- `RockFitUITests`：启动、Tab 导航、训练/动作库/统计冒烟流程
 - `MuscleHeatmapCalculatorTests`：具体肌肉热力图、时间范围、JSON/DB 映射
 - `TrainingPlanRecommendationEngineTests`：4 周计划推荐、目标差异、HealthKit 可选输入
 - `TrainingPlanCompletionTests`：训练完成后自动匹配计划日、完成率
 
-当前资源：`exercises.json` 有 52 个图片引用，其中 48 个唯一 JPG 文件，均已存在于 `Resources/ExerciseImages/`。
+`exercises.json` 仍保留历史图片引用用于数据兼容，但正式 App target 不打包公共动作照片。动作详情通过本地结构化文字、肌肉覆盖重点、步骤和常见错误呈现。
 
 ---
 
@@ -219,6 +231,7 @@ MIT License
 
 **谢捷 (Jie Xie)** · [@jerryxrock-droid](https://github.com/jerryxrock-droid)
 
-10 年车联网产品经理转型中。FitRock 是我学习 SwiftUI / Combine / SQLite 的练手项目——
+10 年车联网产品经理转型中。RockFit 是我学习 SwiftUI / Combine / SQLite 的练手项目——
+它能跑起来是因为 iOS 16+ 终于让 SwiftUI 像个样子了。
 
 如果这个项目帮到了你训练，点个 ⭐ 是最大的支持。

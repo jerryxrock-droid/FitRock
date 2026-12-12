@@ -58,7 +58,7 @@ struct ExerciseCatalogService: ExerciseCatalogProviding {
             nameZh: exerciseInfo.nameZh,
             nameEn: exerciseInfo.nameEn,
             bodyPart: bodyPart(for: mapping.primaryMuscles),
-            unit: .weight,
+            unit: ExerciseUnitResolver.unit(for: exerciseInfo),
             equipmentId: exerciseInfo.equipmentId,
             equipmentNameZh: equipment?.nameZh,
             equipmentNameEn: equipment?.nameEn,
@@ -77,5 +77,61 @@ struct ExerciseCatalogService: ExerciseCatalogProviding {
         if muscles.contains(where: { [.quadriceps, .innerQuad, .outerQuad, .hamstring, .gluteal, .calves, .adductors, .hipFlexors].contains($0) }) { return .legs }
         if muscles.contains(where: { [.abs, .upperAbs, .lowerAbs, .obliques].contains($0) }) { return .core }
         return nil
+    }
+}
+
+enum ExerciseUnitResolver {
+    private static let durationJsonIds: Set<String> = [
+        "treadmill_run",
+        "treadmill_walk",
+        "elliptical_ex"
+    ]
+
+    private static let durationKeywords = [
+        "平板",
+        "支撑",
+        "山羊挺身",
+        "跑步机",
+        "跑步",
+        "爬坡走",
+        "有氧",
+        "treadmill",
+        "elliptical"
+    ]
+
+    static func unit(for exerciseInfo: ExerciseInfo) -> ExerciseUnit {
+        unit(
+            jsonExerciseId: exerciseInfo.id,
+            nameZh: exerciseInfo.nameZh,
+            nameEn: exerciseInfo.nameEn,
+            bodyPart: nil
+        )
+    }
+
+    static func unit(forRecordExerciseId exerciseId: String, exerciseName: String, bodyPart: BodyPart?) -> ExerciseUnit {
+        if exerciseId.hasPrefix("json:") {
+            let jsonId = String(exerciseId.dropFirst("json:".count))
+            return unit(jsonExerciseId: jsonId, nameZh: exerciseName, nameEn: nil, bodyPart: bodyPart)
+        }
+        return unit(jsonExerciseId: nil, nameZh: exerciseName, nameEn: nil, bodyPart: bodyPart)
+    }
+
+    private static func unit(jsonExerciseId: String?, nameZh: String, nameEn: String?, bodyPart: BodyPart?) -> ExerciseUnit {
+        if let jsonExerciseId, durationJsonIds.contains(jsonExerciseId) {
+            return .duration
+        }
+
+        let searchable = [jsonExerciseId, nameZh, nameEn]
+            .compactMap { $0?.lowercased() }
+            .joined(separator: " ")
+        if durationKeywords.contains(where: { searchable.contains($0.lowercased()) }) {
+            return .duration
+        }
+
+        if bodyPart == .cardio {
+            return .duration
+        }
+
+        return .weight
     }
 }

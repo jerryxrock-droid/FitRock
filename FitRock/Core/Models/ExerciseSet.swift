@@ -24,6 +24,7 @@ struct ExerciseSetDisplay: Identifiable {
     let weight: Double
     let reps: Int
     let setType: ExerciseSetType
+    let isCompleted: Bool
 
     init(from set: ExerciseSet) {
         self.id = set.id
@@ -31,13 +32,15 @@ struct ExerciseSetDisplay: Identifiable {
         self.weight = set.weight
         self.reps = set.reps
         self.setType = set.setType
+        self.isCompleted = set.isCompleted
     }
 
-    init(id: String, setNumber: Int, weight: Double, reps: Int, setType: ExerciseSetType) {
+    init(id: String, setNumber: Int, weight: Double, reps: Int, setType: ExerciseSetType, isCompleted: Bool = false) {
         self.id = id
         self.setNumber = setNumber
         self.weight = weight
         self.reps = reps
         self.setType = setType
+        self.isCompleted = isCompleted
     }
 }

@@ -5,6 +5,7 @@ DerivedData/
 .swiftpm/
 build/
 .DS_Store
+.workbuddy/
 
 # free-exercise-db (raw data, images are copied to Resources/ExerciseImages/)
 free-exercise-db-main/

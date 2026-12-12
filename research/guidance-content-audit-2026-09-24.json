@@ -1,0 +1,307 @@
+{
+  "scope": "Local teaching strings only; not a plagiarism or App Store binary scan.",
+  "method": "NFKC, punctuation/space removal; exact >=12 characters; unique near pairs >=16 characters, length ratio >=0.7, character trigram Jaccard >=0.75. Thresholds are local triage heuristics, not Apple criteria.",
+  "counts": {
+    "FitRock/Resources/Data/exercises.json": 26,
+    "FitRock/Resources/Data/equipments.json": 20,
+    "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift": 21,
+    "FitRock/Features/Guidance/GuidanceContent.swift": 141
+  },
+  "teachingStrings": 773,
+  "normalizedExactGroups": 18,
+  "exactOccurrences": 38,
+  "nearPairs": 1,
+  "newGuidanceExactGroups": 0,
+  "newGuidanceNearPairs": 0,
+  "exact": [
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "wide_grip_lat_pulldown",
+        "field": "stepsZh",
+        "index": 0,
+        "text": "坐在高位下拉机前，调整大腿固定垫压住大腿。"
+      },
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "close_grip_lat_pulldown",
+        "field": "stepsZh",
+        "index": 0,
+        "text": "坐在高位下拉机前，调整大腿固定垫压住大腿。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "wide_grip_lat_pulldown",
+        "field": "commonMistakesZh",
+        "index": 1,
+        "text": "下拉时将横杆拉到颈后，增加颈椎压力。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "高位下拉",
+        "text": "下拉时将横杆拉到颈后，增加颈椎压力。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "wide_grip_lat_pulldown",
+        "field": "commonMistakesZh",
+        "index": 2,
+        "text": "手臂过度参与，背部发力感不足。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "高位下拉",
+        "text": "手臂过度参与，背部发力感不足。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "wide_grip_lat_pulldown",
+        "field": "commonMistakesZh",
+        "index": 3,
+        "text": "下放速度过快，丢失背部张力。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "引体向上",
+        "text": "下放速度过快，丢失背部张力。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "seated_cable_row",
+        "field": "stepsZh",
+        "index": 0,
+        "text": "坐在划船机前，双脚踩实踏板，膝盖微弯。"
+      },
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "close_grip_seated_row",
+        "field": "stepsZh",
+        "index": 0,
+        "text": "坐在划船机前，双脚踩实踏板，膝盖微弯。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "seated_cable_row",
+        "field": "commonMistakesZh",
+        "index": 1,
+        "text": "手肘过度外展，变成练肩的动作。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "坐姿划船",
+        "text": "手肘过度外展，变成练肩的动作。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "seated_cable_row",
+        "field": "commonMistakesZh",
+        "index": 3,
+        "text": "回放速度过快失去对重量的控制。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "坐姿划船",
+        "text": "回放速度过快失去对重量的控制。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "leg_press",
+        "field": "stepsZh",
+        "index": 1,
+        "text": "双脚与肩同宽踩在踏板中央。"
+      },
+      {
+        "file": "FitRock/Resources/Data/equipments.json",
+        "id": "leg_press",
+        "field": "adjustmentsZh",
+        "index": 2,
+        "text": "双脚与肩同宽踩在踏板中央。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "leg_press",
+        "field": "stepsZh",
+        "index": 2,
+        "text": "双手握住两侧手柄，核心收紧。"
+      },
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "leg_extension_ex",
+        "field": "stepsZh",
+        "index": 2,
+        "text": "双手握住两侧手柄，核心收紧。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "腿举",
+        "text": "双手握住两侧手柄，核心收紧。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "leg_press",
+        "field": "stepsZh",
+        "index": 4,
+        "text": "呼气，脚掌发力将踏板推回起始位置，膝盖不完全锁死。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "腿举",
+        "text": "呼气，脚掌发力将踏板推回起始位置，膝盖不完全锁死。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "leg_press",
+        "field": "commonMistakesZh",
+        "index": 0,
+        "text": "下放过深导致臀部离开座椅。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "腿举",
+        "text": "下放过深导致臀部离开座椅。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "leg_press",
+        "field": "commonMistakesZh",
+        "index": 1,
+        "text": "推起时膝盖锁死，增加关节压力。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "腿举",
+        "text": "推起时膝盖锁死，增加关节压力。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "leg_press",
+        "field": "commonMistakesZh",
+        "index": 2,
+        "text": "双脚位置过高或过低，影响目标肌群发力。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "腿举",
+        "text": "双脚位置过高或过低，影响目标肌群发力。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "cable_crossover_fly",
+        "field": "stepsZh",
+        "index": 5,
+        "text": "吸气，缓慢回到起始位置，感受胸肌拉伸。"
+      },
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "machine_chest_press",
+        "field": "stepsZh",
+        "index": 4,
+        "text": "吸气，缓慢回到起始位置，感受胸肌拉伸。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "cable_crossover_fly",
+        "field": "commonMistakesZh",
+        "index": 3,
+        "text": "回放速度过快丢失肌肉张力。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "直臂下压",
+        "text": "回放速度过快，丢失肌肉张力。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "cable_face_pull",
+        "field": "commonMistakesZh",
+        "index": 0,
+        "text": "使用重量过大导致动作变形。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "哑铃飞鸟",
+        "text": "使用重量过大导致动作变形。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "绳索下压",
+        "text": "使用重量过大导致动作变形。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Resources/Data/equipments.json",
+        "id": "cable_crossover",
+        "field": "safetyTipsZh",
+        "index": 3,
+        "text": "保持核心收紧，避免身体晃动。"
+      },
+      {
+        "file": "FitRock/Resources/Data/equipments.json",
+        "id": "assisted_pull_up",
+        "field": "safetyTipsZh",
+        "index": 2,
+        "text": "保持核心收紧，避免身体晃动。"
+      }
+    ],
+    [
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "杠铃弯举",
+        "text": "核心收紧，手肘固定在身体两侧。"
+      },
+      {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "锤式弯举",
+        "text": "核心收紧，手肘固定在身体两侧。"
+      }
+    ]
+  ],
+  "near": [
+    {
+      "similarity": 0.782608695652174,
+      "a": {
+        "file": "FitRock/Resources/Data/exercises.json",
+        "id": "leg_press",
+        "field": "stepsZh",
+        "index": 3,
+        "text": "解锁安全杆，吸气，缓慢屈膝下放踏板，直至膝盖呈约90度角。"
+      },
+      "b": {
+        "file": "FitRock/Features/ExerciseLibrary/ExerciseTeachingData.swift",
+        "id": "腿举",
+        "text": "吸气，缓慢屈膝下放踏板，直至膝盖呈约90度角。"
+      }
+    }
+  ]
+}

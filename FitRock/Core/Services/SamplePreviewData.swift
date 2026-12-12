@@ -90,8 +90,7 @@ enum SamplePreviewData {
             recommendationReason: "示例预览：按周训练池生成，动作会随适应、容量、强度和 deload 周轮换，不会写入真实计划。",
             startDate: start,
             endDate: calendar.date(byAdding: .day, value: 27, to: start) ?? start,
-            weeks: weeks,
-            healthSnapshot: .empty
+            weeks: weeks
         )
     }
 

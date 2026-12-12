@@ -1,5 +1,5 @@
 import XCTest
-@testable import FitRock
+@testable import RockFit
 
 final class AppStateRecoveryTests: XCTestCase {
     func testCheckForUnfinishedWorkoutClearsStaleRecoveryStateWhenDatabaseHasNoUnfinishedWorkout() {
@@ -38,6 +38,14 @@ final class AppStateRecoveryTests: XCTestCase {
         appState.resumeWorkout()
 
         XCTAssertTrue(appState.shouldResumeWorkout)
+        XCTAssertEqual(appState.selectedTab, 1)
+    }
+
+    /// 4.3(a) 整改关键行为：启动默认落在「训练」Tab（index 1），
+    /// 使首屏为训练覆盖决策面板而非通用训练日志式的月历页。
+    func testDefaultSelectedTabIsRecordTab() {
+        let appState = AppState(db: MockWorkoutRepository())
+
         XCTAssertEqual(appState.selectedTab, 1)
     }
 

@@ -1,4 +1,4 @@
-# FitRock 健身训练 App
+# RockFit 健身训练 App
 
 ## 基本信息
 - **平台**: iOS 16+
@@ -65,9 +65,9 @@ EquipmentDetailView            ExerciseDetailView
 - `HapticManager` — 触觉反馈
 
 ## 自动测试
-- `FitRockTests` — 业务单测、临时 SQLite 仓储测试、资源一致性测试
-- `FitRockUITests` — 启动、Tab 导航、训练和动作库 UI 流程测试
-- 本地编译测试：`xcodebuild build-for-testing -project FitRock.xcodeproj -scheme FitRock -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`
+- `RockFitTests` — 业务单测、临时 SQLite 仓储测试、资源一致性测试
+- `RockFitUITests` — 启动、Tab 导航、训练和动作库 UI 流程测试
+- 本地编译测试：`xcodebuild build-for-testing -project RockFit.xcodeproj -scheme RockFit -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`
 
 ## 功能扩展 (v2026-06-28+)
 - 动作历史详情：从动作详情进入，展示训练次数、总组数、PR、最近记录和相关肌肉
@@ -77,7 +77,7 @@ EquipmentDetailView            ExerciseDetailView
 
 ## 文件结构 (新增部分)
 ```
-FitRock/
+RockFit/
 ├── Core/
 │   ├── Models/
 │   │   ├── Equipment.swift       # 器械模型

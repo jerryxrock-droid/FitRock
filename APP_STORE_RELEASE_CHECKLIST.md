@@ -1,4 +1,6 @@
-# FitRock App Store 上架检查清单
+# RockFit App Store 上架检查清单
+
+> 2026-11-20 更新：本文件保留历史方案。当前目标阶段流程及审核文案以 `审核材料/2026-11-20/06_审核备注与回复模板.md` 为准；下文旧首屏描述、旧定位及无共享素材等声明不得直接用于新包。
 
 ## P0 - 提审前必须完成
 - 隐私政策：使用 `PRIVACY_POLICY_DRAFT.md` 作为基础，发布到可公开访问的 URL，并填入 App Store Connect。
@@ -17,7 +19,7 @@
 
 ## 本地验证命令
 ```bash
-xcodebuild build-for-testing -project FitRock.xcodeproj -scheme FitRock -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
-xcodebuild test -project FitRock.xcodeproj -scheme FitRock -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:FitRockTests
-xcodebuild test -project FitRock.xcodeproj -scheme FitRock -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:FitRockUITests
+xcodebuild build-for-testing -project RockFit.xcodeproj -scheme RockFit -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project RockFit.xcodeproj -scheme RockFit -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:RockFitTests
+xcodebuild test -project RockFit.xcodeproj -scheme RockFit -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:RockFitUITests
 ```

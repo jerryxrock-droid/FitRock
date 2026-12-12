@@ -1,6 +1,6 @@
 import XCTest
 
-final class FitRockUITests: XCTestCase {
+final class RockFitUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {
@@ -25,7 +25,7 @@ final class FitRockUITests: XCTestCase {
         XCTAssertTrue(continueButton.isEnabled)
         continueButton.tap()
 
-        XCTAssertTrue(app.staticTexts["快速记录每一组"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["选目标，开始这一阶段"].waitForExistence(timeout: 5))
     }
 
     func testFirstLaunchOnboardingStartsFirstWorkout() {
@@ -34,14 +34,15 @@ final class FitRockUITests: XCTestCase {
         app.launchArguments = ["--ui-testing", "--accept-privacy-consent", "--reset-onboarding", "--reset-ui-data"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["快速记录每一组"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["选目标，开始这一阶段"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["增肌 · 第2周"].waitForExistence(timeout: 5))
         for _ in 0..<3 {
             waitAndTap("继续")
         }
         XCTAssertTrue(app.staticTexts["每周灵活完成计划"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "第 1 练")).firstMatch.waitForExistence(timeout: 5))
         waitAndTap("继续")
-        waitAndTap("开始第一次训练")
+        waitAndTap("开始安排训练")
         XCTAssertTrue(app.tabBars.buttons["训练"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["训练"].waitForExistence(timeout: 5) || app.staticTexts["训练"].waitForExistence(timeout: 5))
     }
@@ -50,7 +51,7 @@ final class FitRockUITests: XCTestCase {
         app.tabBars.buttons["统计"].tap()
         app.navigationBars.buttons["设置"].tap()
         waitAndTap("查看新手引导")
-        XCTAssertTrue(app.staticTexts["快速记录每一组"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["选目标，开始这一阶段"].waitForExistence(timeout: 5))
     }
 
     func testSettingsShowsPrivacyAndDisclaimer() {
@@ -75,17 +76,24 @@ final class FitRockUITests: XCTestCase {
     func testLaunchAndTabNavigation() {
         XCTAssertTrue(app.tabBars.buttons["日历"].waitForExistence(timeout: 5))
 
+        // 「日历」Tab 的导航标题是品牌名 "RockFit"（4.3(a) 整改时由"日历"改为品牌名），
+        // 其余 Tab 的标题与 Tab 名一致。断言必须按真实标题写。
+        let navigationTitle = ["日历": "RockFit", "训练": "训练", "动作库": "动作库", "统计": "统计"]
+
         for tab in ["日历", "训练", "动作库", "统计"] {
             app.tabBars.buttons[tab].tap()
-            XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 2) || app.staticTexts[tab].waitForExistence(timeout: 2))
+            let title = navigationTitle[tab] ?? tab
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5)
+                          || app.staticTexts[title].waitForExistence(timeout: 5),
+                          "Tab \(tab) 未显示预期标题 \(title)")
         }
     }
 
     func testWorkoutSmokeFlow() {
         app.tabBars.buttons["训练"].tap()
         tapIfExists("放弃")
-        if app.buttons["开始自由训练"].waitForExistence(timeout: 1) {
-            app.buttons["开始自由训练"].tap()
+        if app.buttons["自由训练"].waitForExistence(timeout: 1) {
+            app.buttons["自由训练"].tap()
         } else {
             tapIfExists("开始训练")
         }
@@ -102,6 +110,26 @@ final class FitRockUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["杠铃卧推"].waitForExistence(timeout: 5))
     }
 
+    func testLaunchLandsOnGoalDashboard() {
+        tapIfExists("放弃")
+        XCTAssertTrue(app.otherElements["goal-dashboard"].waitForExistence(timeout: 8)
+                      || app.buttons["goal-setup"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["goal-setup"].exists)
+    }
+
+    func testTrainingEntriesAndStatisticsHeatmapExample() {
+        XCTAssertTrue(app.buttons["goal-setup"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["自由训练"].exists)
+        waitAndTap("模版训练")
+        XCTAssertTrue(app.navigationBars["模版训练"].exists)
+        waitAndTap("关闭")
+        app.tabBars.buttons["统计"].tap()
+        let example = app.buttons["查看肌肉热力图示例"]
+        for _ in 0..<5 where !example.isHittable { app.swipeUp() }
+        waitAndTap("查看肌肉热力图示例")
+        XCTAssertTrue(app.navigationBars["肌肉热力图示例"].waitForExistence(timeout: 5))
+    }
+
     func testExerciseLibraryFlow() {
         app.tabBars.buttons["动作库"].tap()
         if app.buttons["器械"].waitForExistence(timeout: 3) {
@@ -116,8 +144,8 @@ final class FitRockUITests: XCTestCase {
 
     func testWorkoutCanSearchEquipmentCatalogExercise() {
         app.tabBars.buttons["训练"].tap()
-        if app.buttons["开始自由训练"].waitForExistence(timeout: 1) {
-            app.buttons["开始自由训练"].tap()
+        if app.buttons["自由训练"].waitForExistence(timeout: 1) {
+            app.buttons["自由训练"].tap()
         }
         waitAndTap("添加动作")
         if app.searchFields.firstMatch.waitForExistence(timeout: 3) {
@@ -125,6 +153,24 @@ final class FitRockUITests: XCTestCase {
             app.searchFields.firstMatch.typeText("划船机")
         }
         XCTAssertTrue(app.staticTexts["器械教学"].waitForExistence(timeout: 5))
+    }
+
+    func testWorkoutDurationCatalogExerciseShowsMinutesInput() {
+        app.tabBars.buttons["训练"].tap()
+        if app.buttons["自由训练"].waitForExistence(timeout: 1) {
+            app.buttons["自由训练"].tap()
+        }
+        waitAndTap("添加动作")
+        if app.searchFields.firstMatch.waitForExistence(timeout: 3) {
+            app.searchFields.firstMatch.tap()
+            app.searchFields.firstMatch.typeText("跑步机跑步")
+        }
+        tapButtonOrText("跑步机跑步")
+        let exerciseTitle = app.staticTexts["跑步机跑步"]
+        XCTAssertTrue(exerciseTitle.waitForExistence(timeout: 5))
+        exerciseTitle.tap()
+        waitAndTap("添加一组")
+        XCTAssertTrue(app.staticTexts["分钟"].waitForExistence(timeout: 5))
     }
 
     func testStatsScreenDoesNotCrash() {
@@ -167,12 +213,17 @@ final class FitRockUITests: XCTestCase {
                 app.buttons["训练计划"].tap()
             }
             XCTAssertTrue(app.staticTexts["还没有训练计划"].waitForExistence(timeout: 5))
-            waitAndTapFirstHittableButton("按计划偏好生成4周计划")
+            waitAndTapFirstHittableButton("设定训练目标")
+            for id in ["goal-generate", "goal-confirm"] {
+                let button = app.buttons[id]
+                for _ in 0..<5 where !button.isHittable { app.swipeUp() }
+                waitAndTap(id)
+            }
             waitAndTap("关闭")
         }
 
-        XCTAssertTrue(app.staticTexts["本周计划"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["开始推荐训练"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", "本周 0/")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["开始本次训练"].waitForExistence(timeout: 5))
     }
 
     func testTrainingManagementShowsTemplatesPlanAndPreferences() {
@@ -192,11 +243,20 @@ final class FitRockUITests: XCTestCase {
         if app.searchFields.firstMatch.waitForExistence(timeout: 3) {
             app.searchFields.firstMatch.tap()
             app.searchFields.firstMatch.typeText("卧推")
+            // 回车收起键盘：否则搜索结果行会被键盘遮挡，元素存在于层级中但不可点击
+            // （曾报 "Failed to not hittable: StaticText ... '杠铃卧推'"）。
+            app.searchFields.firstMatch.typeText("\n")
         }
-        if app.staticTexts["杠铃卧推"].waitForExistence(timeout: 5) {
-            app.staticTexts["杠铃卧推"].tap()
-            XCTAssertTrue(app.staticTexts["动作历史"].waitForExistence(timeout: 5))
+        let target = app.staticTexts["杠铃卧推"].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "未找到「杠铃卧推」")
+        var scrollAttempts = 0
+        while !target.isHittable && scrollAttempts < 3 {
+            app.swipeUp()
+            scrollAttempts += 1
         }
+        XCTAssertTrue(target.isHittable, "「杠铃卧推」结果行不可点击")
+        target.tap()
+        XCTAssertTrue(app.staticTexts["动作历史"].waitForExistence(timeout: 5))
     }
 
     private func waitAndTap(_ label: String) {

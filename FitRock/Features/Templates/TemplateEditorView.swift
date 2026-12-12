@@ -169,7 +169,7 @@ struct TemplateEditorView: View {
                 exercises = templateExercises.map { te in
                     let relatedSets = templateSets.filter { $0.templateExerciseId == te.id }
                     let sets = relatedSets.isEmpty
-                        ? (1...3).map { TemplateSetItem(setNumber: $0, weight: 0, reps: 10, setType: .normal) }
+                        ? defaultTemplateSets(for: te.unit)
                         : relatedSets.map { TemplateSetItem(setNumber: $0.setNumber, weight: $0.weight, reps: $0.reps, setType: $0.setType) }
                     return TemplateExerciseItem(
                         id: te.id,
@@ -205,13 +205,20 @@ struct TemplateEditorView: View {
             unit: item.unit,
             source: item.source,
             equipmentName: item.equipmentNameZh,
-            sets: [
-                TemplateSetItem(setNumber: 1, weight: 0, reps: 10, setType: .normal),
-                TemplateSetItem(setNumber: 2, weight: 0, reps: 10, setType: .normal),
-                TemplateSetItem(setNumber: 3, weight: 0, reps: 10, setType: .normal)
-            ]
+            sets: defaultTemplateSets(for: item.unit)
         ))
         Haptic.light.trigger()
+    }
+
+    private func defaultTemplateSets(for unit: ExerciseUnit) -> [TemplateSetItem] {
+        (1...3).map { setNumber in
+            TemplateSetItem(
+                setNumber: setNumber,
+                weight: 0,
+                reps: unit == .duration ? 0 : 10,
+                setType: .normal
+            )
+        }
     }
 
     private func saveTemplate() {
@@ -358,14 +365,16 @@ struct TemplateExerciseRow: View {
                             .font(Theme.Fonts.caption)
                             .foregroundColor(Theme.Colors.textMuted)
 
-                        TextField("0", value: $localSets[index].reps, format: .number)
-                            .keyboardType(.numberPad)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 50)
+                        if exercise.unit != .duration {
+                            TextField("0", value: $localSets[index].reps, format: .number)
+                                .keyboardType(.numberPad)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 50)
 
-                        Text(exercise.unit == .duration ? "" : "次")
-                            .font(Theme.Fonts.caption)
-                            .foregroundColor(Theme.Colors.textMuted)
+                            Text("次")
+                                .font(Theme.Fonts.caption)
+                                .foregroundColor(Theme.Colors.textMuted)
+                        }
 
                         Spacer()
                     }
@@ -373,7 +382,12 @@ struct TemplateExerciseRow: View {
 
                 HStack {
                     Button {
-                        let newSet = TemplateSetItem(setNumber: localSets.count + 1, weight: 0, reps: 10, setType: .normal)
+                        let newSet = TemplateSetItem(
+                            setNumber: localSets.count + 1,
+                            weight: 0,
+                            reps: exercise.unit == .duration ? 0 : 10,
+                            setType: .normal
+                        )
                         localSets.append(newSet)
                         onUpdateSets(localSets)
                     } label: {

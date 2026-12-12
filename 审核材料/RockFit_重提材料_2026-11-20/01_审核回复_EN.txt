@@ -1,0 +1,11 @@
+Hello App Review Team,
+
+Thank you for the feedback on RockFit, version 1.1 (3), submission a56bd4e4-0a8c-448c-9ea4-7e3e6e33ed7a, under Guideline 4.3(a).
+
+The app now brings goal setup, workout planning, logging and stage review into one workflow. Users choose a goal and their available training time and equipment, preview a four-week arrangement, and confirm it. During a workout, only sets explicitly marked complete are saved as completed training. Users can then request a stage evaluation based on recorded workouts and confirm an adjusted plan for the next stage. The previous stage and saved evaluations remain available in history.
+
+Review Notes describe how to try this workflow and open the read-only example of a completed stage. No account or Apple Health permission is needed for these steps.
+
+If you still find substantial similarities, could you indicate which screens, assets, store metadata, or workflows raised the concern? That would help us address the specific issue.
+
+Thank you for your review.

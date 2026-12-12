@@ -169,10 +169,13 @@ struct ExerciseHistoryView: View {
                             .font(Theme.Fonts.caption)
                             .foregroundColor(Theme.Colors.textMuted)
                     }
-                    ForEach(workout.exercises.flatMap(\.sets)) { set in
-                        Text("第\(set.setNumber)组  \(formatSet(set))")
-                            .font(Theme.Fonts.caption)
-                            .foregroundColor(Theme.Colors.textMuted)
+                    ForEach(workout.exercises) { workoutExercise in
+                        let unit = resolvedUnit(for: workoutExercise)
+                        ForEach(workoutExercise.sets) { set in
+                            Text("第\(set.setNumber)组  \(formatSet(set, unit: unit))")
+                                .font(Theme.Fonts.caption)
+                                .foregroundColor(Theme.Colors.textMuted)
+                        }
                     }
                 }
                 .padding()
@@ -235,7 +238,13 @@ struct ExerciseHistoryView: View {
         }
     }
 
-    private func formatSet(_ set: ExerciseSet) -> String {
+    private func formatSet(_ set: ExerciseSet, unit: ExerciseUnit) -> String {
+        if unit == .duration {
+            if set.weight.truncatingRemainder(dividingBy: 1) == 0 {
+                return String(format: "%.0f 分钟", set.weight)
+            }
+            return String(format: "%.1f 分钟", set.weight)
+        }
         if set.weight > 0 && set.reps > 0 {
             return String(format: "%.1f kg × %d", set.weight, set.reps)
         }
@@ -243,6 +252,18 @@ struct ExerciseHistoryView: View {
             return String(format: "%.0f", set.weight)
         }
         return "\(set.reps) 次"
+    }
+
+    private func resolvedUnit(for workoutExercise: WorkoutExercise) -> ExerciseUnit {
+        if catalogItem?.recordExerciseId == workoutExercise.exerciseId {
+            return catalogItem?.unit ?? .weight
+        }
+
+        return ExerciseUnitResolver.unit(
+            forRecordExerciseId: workoutExercise.exerciseId,
+            exerciseName: workoutExercise.exerciseName,
+            bodyPart: workoutExercise.bodyPart
+        )
     }
 
     private func displayName(for muscle: Muscle) -> String {

@@ -66,7 +66,7 @@ struct ExerciseDetailView: View {
                     if let info = exerciseInfo {
                         // New ExerciseInfo mode
                         exerciseInfoHeader(info)
-                        imageSection(info)
+                        exerciseFocusSection(info)
                         muscleSection
                         equipmentSection
                         stepsSection(info)
@@ -173,30 +173,33 @@ struct ExerciseDetailView: View {
         .cornerRadius(Theme.CornerRadius.medium)
     }
 
-    // MARK: - Image Section
+    // MARK: - Local Teaching Identity
 
-    private func imageSection(_ info: ExerciseInfo) -> some View {
-        Group {
-            if !info.images.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Theme.Spacing.sm) {
-                        ForEach(info.images, id: \.self) { imagePath in
-                            AsyncExerciseImageView(imagePath: imagePath)
-                        }
-                    }
-                }
-            } else {
-                // Placeholder when no images
-                ZStack {
-                    Theme.Colors.surface2
-                    Image(systemName: "figure.strengthtraining.traditional")
-                        .font(.system(size: 48))
-                        .foregroundColor(Theme.Colors.textMuted)
-                }
-                .frame(height: 200)
-                .cornerRadius(Theme.CornerRadius.medium)
+    private func exerciseFocusSection(_ info: ExerciseInfo) -> some View {
+        HStack(spacing: Theme.Spacing.md) {
+            Image(systemName: "scope")
+                .font(.system(size: 32, weight: .semibold))
+                .foregroundColor(Theme.Colors.accent)
+                .frame(width: 58, height: 58)
+                .background(Theme.Colors.accent.opacity(0.12))
+                .cornerRadius(Theme.CornerRadius.small)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("动作覆盖重点")
+                    .font(Theme.Fonts.headline)
+                    .foregroundColor(Theme.Colors.textPrimary)
+                Text(primaryMusclesZh.isEmpty ? info.nameZh : primaryMusclesZh.prefix(3).joined(separator: " · "))
+                    .font(Theme.Fonts.body)
+                    .foregroundColor(Theme.Colors.textSecondary)
+                Text("按步骤完成后，训练量会计入对应肌肉覆盖评分。")
+                    .font(Theme.Fonts.caption)
+                    .foregroundColor(Theme.Colors.textMuted)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Theme.Colors.surface)
+        .cornerRadius(Theme.CornerRadius.medium)
     }
 
     // MARK: - Muscle Section (ExerciseInfo mode)
@@ -283,7 +286,7 @@ struct ExerciseDetailView: View {
                         HStack(alignment: .top, spacing: Theme.Spacing.sm) {
                             Text("\(index + 1)")
                                 .font(Theme.Fonts.caption)
-                                .foregroundColor(.white)
+                                .foregroundColor(Theme.Colors.onAccent)
                                 .frame(width: 22, height: 22)
                                 .background(Theme.Colors.accent)
                                 .clipShape(Circle())
@@ -383,7 +386,7 @@ struct ExerciseDetailView: View {
                         HStack(alignment: .top, spacing: Theme.Spacing.sm) {
                             Text("\(index + 1)")
                                 .font(Theme.Fonts.caption)
-                                .foregroundColor(.white)
+                                .foregroundColor(Theme.Colors.onAccent)
                                 .frame(width: 22, height: 22)
                                 .background(Theme.Colors.accent)
                                 .clipShape(Circle())
@@ -483,7 +486,7 @@ struct ExerciseDetailView: View {
                 Text("添加到训练")
             }
             .font(Theme.Fonts.headline)
-            .foregroundColor(.white)
+            .foregroundColor(Theme.Colors.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(Theme.Colors.accent)

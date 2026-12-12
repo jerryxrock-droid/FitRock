@@ -12,19 +12,19 @@ final class StatsViewModel: ObservableObject {
     @Published var workouts: [Workout] = []
     @Published var heatmapPeriod: HeatmapPeriod = .month
     @Published var muscleHeatmapSummary = MuscleHeatmapSummary(intensities: [], overloaded: [], missing: [], rawVolumes: [:])
+    @Published var trainingCoverageScore = TrainingCoverageScore.empty
     @Published var activeTrainingPlan: TrainingPlan?
     @Published var planCompletion = TrainingPlanCompletion(completed: 0, skipped: 0, planned: 0, rest: 0)
-    @Published var healthSnapshot = HealthMetricsSnapshot.empty
 
     private let workoutRepository: WorkoutRepository
     private let personalRecordRepository: PersonalRecordRepository
     private let prService: PRService
     private let statsCalculator: StatsCalculator
     private let heatmapCalculator: MuscleHeatmapCalculator
+    private let coverageScoreCalculator: TrainingCoverageScoreCalculator
     private let planRepository: TrainingPlanRepository
     private let planEngine: TrainingPlanRecommendationEngine
     private let completionMatcher: TrainingPlanCompletionMatcher
-    private let healthProvider: HealthMetricsProviding
     private let exerciseCatalogService: ExerciseCatalogProviding
     private var allCompletedWorkouts: [Workout] = []
     private var catalogItems: [ExerciseCatalogItem] = []
@@ -35,10 +35,10 @@ final class StatsViewModel: ObservableObject {
         prService: PRService = .shared,
         statsCalculator: StatsCalculator = StatsCalculator(),
         heatmapCalculator: MuscleHeatmapCalculator = MuscleHeatmapCalculator(),
+        coverageScoreCalculator: TrainingCoverageScoreCalculator = TrainingCoverageScoreCalculator(),
         planRepository: TrainingPlanRepository = UserDefaultsTrainingPlanRepository.shared,
         planEngine: TrainingPlanRecommendationEngine = TrainingPlanRecommendationEngine(),
         completionMatcher: TrainingPlanCompletionMatcher = TrainingPlanCompletionMatcher(),
-        healthProvider: HealthMetricsProviding = HealthKitService.shared,
         exerciseCatalogService: ExerciseCatalogProviding? = nil
     ) {
         self.workoutRepository = workoutRepository
@@ -46,10 +46,10 @@ final class StatsViewModel: ObservableObject {
         self.prService = prService
         self.statsCalculator = statsCalculator
         self.heatmapCalculator = heatmapCalculator
+        self.coverageScoreCalculator = coverageScoreCalculator
         self.planRepository = planRepository
         self.planEngine = planEngine
         self.completionMatcher = completionMatcher
-        self.healthProvider = healthProvider
         self.exerciseCatalogService = exerciseCatalogService ?? ExerciseCatalogService()
     }
 
@@ -72,6 +72,7 @@ final class StatsViewModel: ObservableObject {
             apply(statsCalculator.calculate(from: allWorkouts, period: period))
             loadCatalogItems()
             refreshHeatmap()
+            refreshCoverageScore()
             loadActivePlan()
             loadPersonalRecords()
         } catch {
@@ -90,23 +91,18 @@ final class StatsViewModel: ObservableObject {
     }
 
     func generatePlan(preferences: TrainingPlanPreferences) {
-        healthProvider.fetchSnapshot { [weak self] snapshot in
-            guard let self else { return }
-            self.healthSnapshot = snapshot
-            let plan = self.planEngine.recommend(
-                workouts: self.allCompletedWorkouts,
-                heatmapSummary: self.muscleHeatmapSummary,
-                preferences: preferences,
-                healthSnapshot: snapshot,
-                catalogItems: self.catalogItems
-            )
-            do {
-                try self.planRepository.savePlan(plan)
-                self.activeTrainingPlan = plan
-                self.planCompletion = self.completionMatcher.completion(plan: plan)
-            } catch {
-                print("Error saving training plan: \(error)")
-            }
+        let plan = self.planEngine.recommend(
+            workouts: self.allCompletedWorkouts,
+            heatmapSummary: self.muscleHeatmapSummary,
+            preferences: preferences,
+            catalogItems: self.catalogItems
+        )
+        do {
+            try self.planRepository.savePlan(plan)
+            self.activeTrainingPlan = plan
+            self.planCompletion = self.completionMatcher.completion(plan: plan)
+        } catch {
+            print("Error saving training plan: \(error)")
         }
     }
 
@@ -148,9 +144,15 @@ final class StatsViewModel: ObservableObject {
         muscleHeatmapSummary = heatmapCalculator.calculate(workouts: allCompletedWorkouts, period: heatmapPeriod)
     }
 
+    private func refreshCoverageScore() {
+        trainingCoverageScore = coverageScoreCalculator.calculate(workouts: allCompletedWorkouts)
+    }
+
     private func loadActivePlan() {
         do {
-            activeTrainingPlan = try planRepository.getActivePlan()
+            activeTrainingPlan = try planRepository.getActivePlan().map {
+                StageEvaluationCalculator().displayPlan($0, workouts: allCompletedWorkouts)
+            }
             if let activeTrainingPlan {
                 planCompletion = completionMatcher.completion(plan: activeTrainingPlan)
             } else {
@@ -179,5 +181,7 @@ final class StatsViewModel: ObservableObject {
         exerciseRanking = []
         personalRecords = []
         workouts = []
+        muscleHeatmapSummary = MuscleHeatmapSummary(intensities: [], overloaded: [], missing: [], rawVolumes: [:])
+        trainingCoverageScore = .empty
     }
 }

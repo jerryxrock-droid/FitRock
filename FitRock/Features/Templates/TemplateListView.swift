@@ -70,7 +70,7 @@ struct TemplateListView: View {
                 editorTemplate = WorkoutTemplate(name: "")
             }
             .font(Theme.Fonts.headline)
-            .foregroundColor(.white)
+            .foregroundColor(Theme.Colors.onAccent)
             .padding(.horizontal, Theme.Spacing.xl)
             .padding(.vertical, Theme.Spacing.md)
             .background(Theme.Colors.accent)

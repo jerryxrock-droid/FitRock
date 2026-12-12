@@ -1,4 +1,4 @@
-name: FitRock
+name: RockFit
 options:
   bundleIdPrefix: com.JerryX
   deploymentTarget:
@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    TARGETED_DEVICE_FAMILY: "1,2"
+    TARGETED_DEVICE_FAMILY: "1"
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -20,7 +20,7 @@ packages:
     from: "0.15.0"
 
 targets:
-  FitRock:
+  RockFit:
     type: application
     platform: iOS
     sources:
@@ -31,44 +31,46 @@ targets:
           - Resources/ExerciseImages/**
       - path: FitRock/Resources/Data
         type: folder
-      - path: FitRock/Resources/ExerciseImages
-        type: folder
     dependencies:
       - package: SQLite
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.JerryX.FitRock
+        PRODUCT_BUNDLE_IDENTIFIER: com.jiexie.fitrock
         DEVELOPMENT_TEAM: 9W9DQ54BVY
-        INFOPLIST_KEY_CFBundleDisplayName: FitRock
-        INFOPLIST_KEY_NSHealthShareUsageDescription: FitRock 会在你授权后读取体重、心率、静息心率和活动能量，仅用于本机生成训练计划建议和统计参考；拒绝授权不影响记录训练。
+        MARKETING_VERSION: 1.2
+        CURRENT_PROJECT_VERSION: 4
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        INFOPLIST_KEY_CFBundleDisplayName: RockFit 肌衡
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UIRequiresFullScreen: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     entitlements:
-      path: FitRock/FitRock.entitlements
-      properties:
-        com.apple.developer.healthkit: true
+      path: FitRock/RockFit.entitlements
+      properties: {}
 
-  FitRockTests:
+  RockFitTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - FitRockTests
     dependencies:
-      - target: FitRock
+      - target: RockFit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.fitrock.FitRockTests
         GENERATE_INFOPLIST_FILE: YES
 
-  FitRockUITests:
+  RockFitUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
       - FitRockUITests
     dependencies:
-      - target: FitRock
+      - target: RockFit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.fitrock.FitRockUITests

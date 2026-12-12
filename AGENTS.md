@@ -1,4 +1,4 @@
-# FitRock 健身训练 App
+# RockFit 健身训练 App
 
 ## 基本信息
 - **平台**: iOS 16+
@@ -10,6 +10,14 @@
 2. **训练** (RecordView) — 记录训练、动作搜索
 3. **动作库** (ExerciseLibraryView) — 双模式：按肌肉 / 按器械
 4. **统计** (StatsView) — 训练统计/图表
+
+### 指导 (v2026-09-24)
+- 保留 Tab tag 0/1/2/3，默认进入训练。指导从动作库右上角进入。
+- `GuidanceStore` 使用可注入文件存储；文件原子写入并排除系统备份，不与 Workout SQLite 混写。
+- 问卷产生偏好草稿，必须在训练管理确认；仅修改预览字段，过期草稿不得覆盖新选择。
+- 18 项内容为保守一般教育和产品说明，无姿势诊断、动作处方、临床审核或原创唯一性声明。
+- 自由训练、模板训练不增加必填问卷；指导从最近10次完成训练接收可选反馈。
+- 教学版本、来源、学习状态可追溯；内容审查参考 `GUIDANCE_TAB_RESEARCH_2026-09-24.md`。
 
 ## 双模式动作库 (v2025-06-27+)
 
@@ -31,9 +39,9 @@
 - `muscle_zh_map.json` — 肌肉名中英文映射
 
 ### 图片加载
-- `exercises.json` 含 52 个图片引用，当前对应 48 个唯一 JPG 文件，打包到 `ExerciseImages/` bundle 目录
-- `AsyncExerciseImageView` — 从 Bundle 异步加载，开发环境回退到本地路径
-- 图片来自 [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+- `exercises.json` 保留历史图片引用，但正式 target 不再打包公共动作照片
+- 正式动作详情使用本地结构化文字、肌肉覆盖重点、步骤和常见错误
+- `ExerciseImages/` 仅保留在仓库作为历史资源，不进入 App Store 二进制
 
 ## JSON 关联示意图
 ```
@@ -65,9 +73,9 @@ EquipmentDetailView            ExerciseDetailView
 - `HapticManager` — 触觉反馈
 
 ## 自动测试
-- `FitRockTests` — 业务单测、临时 SQLite 仓储测试、资源一致性测试
-- `FitRockUITests` — 启动、Tab 导航、训练和动作库 UI 流程测试
-- 本地编译测试：`xcodebuild build-for-testing -project FitRock.xcodeproj -scheme FitRock -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`
+- `RockFitTests` — 业务单测、临时 SQLite 仓储测试、资源一致性测试
+- `RockFitUITests` — 启动、Tab 导航、训练和动作库 UI 流程测试
+- 本地编译测试：`xcodebuild build-for-testing -project RockFit.xcodeproj -scheme RockFit -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`
 
 ## 功能扩展 (v2026-06-28+)
 - 动作历史详情：从动作详情进入，展示训练次数、总组数、PR、最近记录和相关肌肉
@@ -77,7 +85,7 @@ EquipmentDetailView            ExerciseDetailView
 
 ## 文件结构 (新增部分)
 ```
-FitRock/
+RockFit/
 ├── Core/
 │   ├── Models/
 │   │   ├── Equipment.swift       # 器械模型
@@ -94,10 +102,10 @@ FitRock/
 │   └── AsyncExerciseImageView.swift  # 异步图片加载
 └── Resources/
     ├── Data/                      # JSON数据(equipments/exercises/muscle_zh_map)
-    └── ExerciseImages/            # 52张训练动作图(24个目录)
+    └── ExerciseImages/            # 历史参考资源，正式 target 排除
 ```
 
 ## 开发规范
 - 提交添加日期版本标签 `vYYYY-MM-DD`
 - JSON 数据优先从 Bundle 加载（正式构建），本地路径仅开发回退
-- 新器械/动作：更新 JSON + 添加对应图片到 ExerciseImages/
+- 新器械/动作：更新 JSON、肌肉映射、步骤与常见错误；正式版本不依赖公共动作照片

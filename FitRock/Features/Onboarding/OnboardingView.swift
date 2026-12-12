@@ -14,7 +14,7 @@ struct OnboardingView: View {
 
             VStack(spacing: Theme.Spacing.md) {
                 HStack {
-                    Text("FitRock")
+                    Text("RockFit 肌衡")
                         .font(Theme.Fonts.headline)
                         .foregroundColor(Theme.Colors.textPrimary)
                     Spacer()
@@ -46,11 +46,11 @@ struct OnboardingView: View {
                     }
                 } label: {
                     HStack {
-                        Text(selectedPage == pages.count - 1 ? "开始第一次训练" : "继续")
+                        Text(selectedPage == pages.count - 1 ? "开始安排训练" : "继续")
                         Image(systemName: selectedPage == pages.count - 1 ? "figure.strengthtraining.traditional" : "chevron.right")
                     }
                     .font(Theme.Fonts.headline)
-                    .foregroundColor(.white)
+                    .foregroundColor(Theme.Colors.onAccent)
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(Theme.Colors.accent)
@@ -64,17 +64,18 @@ struct OnboardingView: View {
 }
 
 private enum OnboardingPage: CaseIterable {
+    // Lead with the goal workflow; free training remains available without setup.
+    case heatmap
     case record
     case progress
-    case heatmap
     case plan
     case localFirst
 
     var title: String {
         switch self {
-        case .record: return "快速记录每一组"
+        case .heatmap: return "选目标，开始这一阶段"
+        case .record: return "记录每一组的重量与次数"
         case .progress: return "看见动作进步"
-        case .heatmap: return "发现训练偏重"
         case .plan: return "每周灵活完成计划"
         case .localFirst: return "本地优先"
         }
@@ -82,11 +83,11 @@ private enum OnboardingPage: CaseIterable {
 
     var subtitle: String {
         switch self {
-        case .record: return "训练中只保留重量、次数、完成状态这些关键操作。"
-        case .progress: return "每个动作都有历史、PR 和最近表现，知道自己是否真的变强。"
-        case .heatmap: return "训练量会映射到具体肌肉，遗漏肌群会进入下周补强。"
-        case .plan: return "每周给出训练任务池，动作会随适应、容量、强度和 deload 周轮换。"
-        case .localFirst: return "无需账号。训练数据保存在本机，示例预览不会写入数据库。"
+        case .heatmap: return "选目标和可用时间，确认训练安排；记录完成情况，再由你主动评估和调整下一阶段。"
+        case .record: return "重量、次数和时间都能记录，计划训练会预填默认组数和目标参数。"
+        case .progress: return "每个动作都有历史和最近表现，知道自己是否真的变强。"
+        case .plan: return "每周给出任务池，不强制绑定日期，错过一天也不会打乱计划。"
+        case .localFirst: return "无需账号、无需云端。训练数据保存在本机，示例预览不会写入数据库。"
         }
     }
 
@@ -186,22 +187,17 @@ private struct OnboardingCard: View {
     }
 
     private var heatmapCard: some View {
-        let summary = SamplePreviewData.muscleHeatmapSummary
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             previewBadge
-            BodyView(gender: .male, side: .front)
-                .heatmap(summary.intensities)
-                .frame(height: 240)
-            Text("偏重：胸部、上胸")
-                .font(Theme.Fonts.caption)
-                .foregroundColor(Theme.Colors.warning)
-            Text("遗漏：腘绳肌、小腿、下背部")
-                .font(Theme.Fonts.caption)
-                .foregroundColor(Theme.Colors.textMuted)
-        }
-        .padding()
-        .background(Theme.Colors.surface2)
-        .cornerRadius(Theme.CornerRadius.small)
+            Label("增肌 · 第2周", systemImage: "target").font(.headline)
+            Text("本周完成 1 / 3 次").font(.subheadline)
+            ProgressView(value: 1.0 / 3).tint(Theme.Colors.accent)
+            Text("今天：全身训练 · 约45分钟").font(.headline)
+            Text("设定目标 → 记录训练 → 阶段评估 → 确认下一阶段")
+                .font(.caption).foregroundColor(Theme.Colors.textSecondary)
+            Text("不设目标，也可以自由训练。")
+                .font(.caption).foregroundColor(Theme.Colors.textSecondary)
+        }.padding().background(Theme.Colors.surface2).cornerRadius(Theme.CornerRadius.small)
     }
 
     private var planCard: some View {
@@ -211,7 +207,7 @@ private struct OnboardingCard: View {
             Text(plan.name)
                 .font(Theme.Fonts.headline)
                 .foregroundColor(Theme.Colors.textPrimary)
-            Text("不必按具体日期，错过一天也不会打乱本周计划。")
+            Text("不必按具体日期，错过一天也不会打乱本周计划；开始训练时会带入默认组数和目标参数。")
                 .font(Theme.Fonts.caption)
                 .foregroundColor(Theme.Colors.textMuted)
             ForEach(plan.weeks.first?.days.filter { $0.status != .rest }.prefix(3) ?? []) { day in
@@ -241,7 +237,7 @@ private struct OnboardingCard: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             previewBadge
             Label("无账号也能记录训练", systemImage: "person.crop.circle.badge.checkmark")
-            Label("示例预览只读，不进入统计", systemImage: "eye")
+            Label("没有广告追踪或云端上传", systemImage: "hand.raised")
             Label("真实训练保存在本机数据库", systemImage: "internaldrive")
         }
         .font(Theme.Fonts.body)

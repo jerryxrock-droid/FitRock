@@ -1,0 +1,10 @@
+RockFit 肌衡 is in Chinese. No sign-in is required. Apple Health access is optional.
+
+1. On first launch, accept the privacy notice and finish or skip onboarding. Open 训练 (Training).
+2. Tap 训练目标 (Training goal). Choose 增肌 (Muscle building), select your availability and equipment, and tap 生成我的安排 (Generate my arrangement). Preview the four-week arrangement and tap 确认并开始训练阶段 (Confirm and start the stage).
+3. Tap 开始本次训练 (Start this workout). Review or edit a set and tap its completion checkmark. Tap 结束 (End) and complete the save flow. Unchecked sets are not saved as completed training.
+4. In Training, tap 查看阶段进展 (Stage progress), then 评估本阶段 (Evaluate this stage). You can also open the same evaluation from 统计 (Statistics) → 评估当前阶段 (Evaluate current stage). On a newly created stage, the app saves progress and withholds the execution score until the first week has ended.
+5. In the Stage Evaluation screen, tap 查看评估示例（只读） (View read-only example) to see a completed stage and an example of a next-stage recommendation immediately. The example does not change user data.
+6. Once a real stage has a score, 预览下一阶段安排 (Preview the next stage) opens an adjustable plan preview. Confirming starts the next stage and archives the previous plan. Saved evaluations can be viewed under 统计 → 查看历次评估 (Statistics → Past evaluations).
+
+The execution score measures recorded plan completion for elapsed weeks. It is not a measure of health, fat loss, or muscle gain. Workout records, stage evaluations and planning are available locally. Free and template workouts remain available without a goal.

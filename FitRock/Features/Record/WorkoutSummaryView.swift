@@ -5,17 +5,22 @@ struct WorkoutSummaryView: View {
     let exercises: [WorkoutExerciseDisplay]
     let duration: TimeInterval
     let newPRs: [PersonalRecordEvent]
+    let coverageImpact: TrainingCoverageImpact
     let onComplete: () -> Void
 
-    init(workout: Workout?, exercises: [WorkoutExerciseDisplay], duration: TimeInterval, newPRs: [PersonalRecordEvent] = [], onComplete: @escaping () -> Void) {
+    init(workout: Workout?, exercises: [WorkoutExerciseDisplay], duration: TimeInterval, newPRs: [PersonalRecordEvent] = [], coverageImpact: TrainingCoverageImpact = .empty, onComplete: @escaping () -> Void) {
         self.workout = workout
         self.exercises = exercises
         self.duration = duration
         self.newPRs = newPRs
+        self.coverageImpact = coverageImpact
         self.onComplete = onComplete
     }
 
     @Environment(\.dismiss) private var dismiss
+    @StateObject private var journey = TrainingJourneyStore()
+    @State private var selectedEffort: WorkoutEffort?
+    @State private var showCoverage = false
 
     private var totalVolume: Double {
         exercises.flatMap { $0.sets }.reduce(0) { $0 + ($1.weight * Double($1.reps)) }
@@ -44,6 +49,12 @@ struct WorkoutSummaryView: View {
                 ScrollView {
                     VStack(spacing: Theme.Spacing.lg) {
                         summaryHeader
+
+                        feedbackCard
+
+                        DisclosureGroup("查看覆盖变化", isExpanded: $showCoverage) {
+                            coverageImpactCard
+                        }
 
                         if !newPRs.isEmpty {
                             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -130,13 +141,48 @@ struct WorkoutSummaryView: View {
         }
     }
 
+    private var feedbackCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("今天感觉如何？").font(.headline)
+            Text("可选反馈，用于阶段回顾，不会直接更改计划。")
+                .font(.caption).foregroundColor(Theme.Colors.textSecondary)
+            HStack {
+                ForEach(WorkoutEffort.allCases, id: \.self) { effort in
+                    Button {
+                        guard let workout, workout.isCompleted else { return }
+                        journey.reload()
+                        if journey.setEffort(effort, for: workout.id) { selectedEffort = effort }
+                    } label: {
+                        Text(effort.rawValue).frame(maxWidth: .infinity).padding(.vertical, 12)
+                            .foregroundColor(selectedEffort == effort ? Theme.Colors.onAccent : Theme.Colors.textPrimary)
+                            .background(selectedEffort == effort ? Theme.Colors.accent : Theme.Colors.surface2)
+                            .cornerRadius(Theme.CornerRadius.small)
+                    }.disabled(!journey.canEdit)
+                }
+            }
+            if selectedEffort != nil {
+                Button("撤回感受反馈") {
+                    guard let workout else { return }
+                    journey.reload()
+                    if journey.setEffort(nil, for: workout.id) { selectedEffort = nil }
+                }.font(.caption)
+            }
+            if let error = journey.error { Text(error).foregroundColor(Theme.Colors.error) }
+        }
+        .padding().background(Theme.Colors.surface).cornerRadius(Theme.CornerRadius.medium)
+        .onAppear {
+            journey.reload()
+            if let workout { selectedEffort = journey.state.efforts[workout.id] }
+        }
+    }
+
     private var summaryHeader: some View {
         VStack(spacing: Theme.Spacing.md) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 60))
                 .foregroundColor(Theme.Colors.success)
 
-            Text("太棒了！")
+            Text("本次训练已保存")
                 .font(Theme.Fonts.title)
                 .foregroundColor(Theme.Colors.textPrimary)
 
@@ -150,6 +196,47 @@ struct WorkoutSummaryView: View {
         .frame(maxWidth: .infinity)
         .background(Theme.Colors.surface)
         .cornerRadius(Theme.CornerRadius.medium)
+    }
+
+    private var coverageImpactCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Label("本次覆盖变化", systemImage: "scope")
+                    .font(Theme.Fonts.headline)
+                    .foregroundColor(Theme.Colors.textPrimary)
+                Spacer()
+                if let afterScore = coverageImpact.afterScore {
+                    Text("\(afterScore) 分")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundColor(Theme.Colors.accent)
+                }
+            }
+
+            if coverageImpact.scoreDelta != 0 {
+                Text("覆盖分 \(coverageImpact.scoreDelta > 0 ? "+" : "")\(coverageImpact.scoreDelta)")
+                    .font(Theme.Fonts.body)
+                    .foregroundColor(coverageImpact.scoreDelta >= 0 ? Theme.Colors.success : Theme.Colors.warning)
+            }
+
+            if !coverageImpact.newlyCoveredMuscles.isEmpty {
+                Text("新增覆盖：" + coverageImpact.newlyCoveredMuscles.map(\.displayName).joined(separator: "、"))
+                    .font(Theme.Fonts.body)
+                    .foregroundColor(Theme.Colors.textSecondary)
+            } else {
+                Text("本次训练已计入最近 7 天肌群覆盖统计")
+                    .font(Theme.Fonts.body)
+                    .foregroundColor(Theme.Colors.textSecondary)
+            }
+
+            Text(coverageImpact.nextWorkoutSuggestion)
+                .font(Theme.Fonts.caption)
+                .foregroundColor(Theme.Colors.accent)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Theme.Colors.surface)
+        .cornerRadius(Theme.CornerRadius.medium)
+        .accessibilityIdentifier("coverage-impact-card")
     }
 }
 
@@ -194,7 +281,13 @@ struct ExerciseSummaryRow: View {
     private func formatSets(_ sets: [ExerciseSetDisplay]) -> String {
         let validSets = sets.filter { $0.setType != .warmup }
         let parts = validSets.prefix(5).map { set in
-            String(format: "%.1fkg × %d次", set.weight, set.reps)
+            if workoutExercise.unit == .duration {
+                if set.weight.truncatingRemainder(dividingBy: 1) == 0 {
+                    return String(format: "%.0f分钟", set.weight)
+                }
+                return String(format: "%.1f分钟", set.weight)
+            }
+            return String(format: "%.1fkg × %d次", set.weight, set.reps)
         }
         let result = parts.joined(separator: " | ")
         if validSets.count > 5 {

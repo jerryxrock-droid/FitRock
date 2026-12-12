@@ -14,6 +14,7 @@ struct TrainingPlanSetupView: View {
     @State private var excludedExerciseNames: [String]
     @State private var rotationLevel: TrainingPlanRotationLevel
     @State private var enableWeakPointBoost: Bool
+    private let originalPreferences: TrainingPlanPreferences
     @State private var showLockedSearch = false
     @State private var showExcludedSearch = false
 
@@ -26,7 +27,7 @@ struct TrainingPlanSetupView: View {
         case embedded
     }
 
-    private let dayOptions = [2, 3, 4, 5, 6]
+    private let dayOptions = [1, 2, 3, 4, 5, 6]
     private let minuteOptions = [30, 45, 60, 75]
     private let bodyPartOptions: [BodyPart] = [.chest, .back, .shoulders, .arms, .legs, .core, .cardio]
     private let sessionOptions: [TrainingPlanSessionTemplate] = [
@@ -44,6 +45,7 @@ struct TrainingPlanSetupView: View {
         onSavePreferences: ((TrainingPlanPreferences) -> Void)? = nil,
         onGenerate: ((TrainingPlanPreferences) -> Void)? = nil
     ) {
+        originalPreferences = initialPreferences
         _goal = State(initialValue: initialPreferences.goal)
         _daysPerWeek = State(initialValue: initialPreferences.preferredDaysPerWeek ?? 4)
         _sessionMinutes = State(initialValue: initialPreferences.maxSessionMinutes ?? 60)
@@ -86,13 +88,17 @@ struct TrainingPlanSetupView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                if let environment = originalPreferences.environment {
+                    Text("当前训练环境：\(environment.rawValue)。更换环境请在训练首页重新设定目标；这里仍会遵守器械限制。")
+                        .font(.caption).foregroundColor(Theme.Colors.textSecondary)
+                }
                 setupSection(title: "基础") {
                     Picker("目标", selection: $goal) {
                         ForEach(TrainingPlanGoal.allCases, id: \.self) { goal in
                             Text(goal.displayName).tag(goal)
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
 
                     Picker("每周训练", selection: $daysPerWeek) {
                         ForEach(dayOptions, id: \.self) { days in
@@ -170,7 +176,7 @@ struct TrainingPlanSetupView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    Toggle("根据热力图做弱项补强", isOn: $enableWeakPointBoost)
+                    Toggle("根据肌肉热力图做弱项补强", isOn: $enableWeakPointBoost)
                         .font(Theme.Fonts.body)
                         .foregroundColor(Theme.Colors.textPrimary)
 
@@ -212,7 +218,7 @@ struct TrainingPlanSetupView: View {
                         } label: {
                             Label("生成4周计划", systemImage: "sparkles")
                                 .font(Theme.Fonts.headline)
-                                .foregroundColor(.white)
+                                .foregroundColor(Theme.Colors.onAccent)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
                                 .background(Theme.Colors.accent)
@@ -257,7 +263,9 @@ struct TrainingPlanSetupView: View {
             lockedExerciseNames: lockedExerciseNames,
             excludedExerciseNames: excludedExerciseNames,
             rotationLevel: rotationLevel,
-            enableWeakPointBoost: enableWeakPointBoost
+            enableWeakPointBoost: enableWeakPointBoost,
+            experience: originalPreferences.experience,
+            environment: originalPreferences.environment
         )
     }
 

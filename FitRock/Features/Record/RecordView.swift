@@ -4,6 +4,8 @@ struct RecordView: View {
     @EnvironmentObject var appState: AppState
     @StateObject private var viewModel = RecordViewModel()
     @State private var showExerciseSearch = false
+    @State private var exerciseToReplace: WorkoutExerciseDisplay?
+    @State private var restUntil: Date?
     @State private var showSummary = false
     @State private var showEmptyAlert = false
     @State private var showDiscardAlert = false
@@ -22,6 +24,10 @@ struct RecordView: View {
     @State private var pendingTemplateChoice: WorkoutTemplate?
     @State private var showTrainingManagement = false
     @State private var weeklyPlan: WeeklyTrainingPlan?
+    @State private var activePlan: TrainingPlan?
+    @State private var showGoalSetup = false
+    @State private var reviewPlan: TrainingPlan?
+    @State private var planLoadError: String?
     @State private var showPlanCountdown = false
     @State private var pendingPlanStart: (plan: TrainingPlan, day: TrainingPlanDay)?
 
@@ -68,7 +74,7 @@ struct RecordView: View {
                 if showCompletionRing {
                     CompletionRingView(onComplete: {
                         showCompletionRing = false
-                        viewModel.finishWorkout()
+                        guard viewModel.finishWorkout() else { return }
                         appState.markWorkoutCompleted(viewModel.currentWorkout?.id)
                         loadActivePlan()
                         showSummary = true
@@ -76,6 +82,13 @@ struct RecordView: View {
                 }
             }
             .navigationTitle("训练")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
+            .alert("操作未完成", isPresented: Binding(get: { viewModel.operationError != nil }, set: { if !$0 { viewModel.operationError = nil } })) {
+                Button("确定", role: .cancel) { viewModel.operationError = nil }
+            } message: {
+                Text(viewModel.operationError ?? "")
+            }
             .toolbar {
                 if viewModel.isWorkoutActive {
                     ToolbarItem(placement: .navigationBarLeading) {
@@ -94,6 +107,10 @@ struct RecordView: View {
                         }
                         .foregroundColor(Theme.Colors.accent)
                     }
+                } else {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("训练管理") { showTrainingManagement = true }
+                    }
                 }
             }
             .alert("确认取消训练", isPresented: $showCancelAlert) {
@@ -105,9 +122,12 @@ struct RecordView: View {
             } message: {
                 Text("确定要取消当前训练吗？所有记录将被删除。")
             }
-            .sheet(isPresented: $showExerciseSearch) {
+            .sheet(isPresented: $showExerciseSearch, onDismiss: { exerciseToReplace = nil }) {
                 ExerciseCatalogSearchView(onSelect: { item in
-                    viewModel.addExercise(item)
+                    if let exerciseToReplace {
+                        viewModel.replaceExercise(exerciseToReplace, with: item)
+                        self.exerciseToReplace = nil
+                    } else { viewModel.addExercise(item) }
                 })
             }
             .sheet(isPresented: $showSummary) {
@@ -116,6 +136,7 @@ struct RecordView: View {
                     exercises: viewModel.workoutExercises,
                     duration: viewModel.elapsedTime,
                     newPRs: viewModel.pendingNewPRs,
+                    coverageImpact: viewModel.coverageImpact,
                     onComplete: {
                         appState.markWorkoutCompleted(viewModel.currentWorkout?.id)
                         viewModel.dismissWorkoutSummary()
@@ -124,11 +145,34 @@ struct RecordView: View {
                     }
                 )
             }
-            .sheet(isPresented: $showTemplateList, onDismiss: {
-                loadQuickTemplates()
-                loadActivePlan()
-            }) {
-                TrainingManagementView()
+            .sheet(isPresented: $showTemplateList) {
+                NavigationStack {
+                    List {
+                        if quickTemplates.isEmpty {
+                            Text("暂无模版。可在训练管理中建立模版。")
+                                .foregroundColor(.secondary)
+                        }
+                        ForEach(quickTemplates) { template in
+                            let detail = templateDetails[template.id]
+                            TemplateQuickStartCard(
+                                templateName: template.name,
+                                exerciseCount: detail?.count ?? 0,
+                                exercisePreview: detail?.names ?? [],
+                                onTap: {
+                                    showTemplateList = false
+                                    startFromTemplate(template)
+                                }
+                            )
+                        }
+                    }
+                    .navigationTitle("模版训练")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("关闭") { showTemplateList = false }
+                        }
+                    }
+                }
             }
             .sheet(isPresented: $showTrainingManagement, onDismiss: {
                 loadQuickTemplates()
@@ -136,10 +180,16 @@ struct RecordView: View {
             }) {
                 TrainingManagementView()
             }
+            .sheet(isPresented: $showGoalSetup, onDismiss: loadActivePlan) {
+                TrainingGoalSetupView(plan: activePlan, onSaved: loadActivePlan)
+            }
+            .sheet(item: $reviewPlan, onDismiss: loadActivePlan) { plan in
+                TrainingStageReviewView(plan: plan, onPlanChanged: loadActivePlan)
+            }
             .alert("无法结束训练", isPresented: $showEmptyAlert) {
                 Button("确定") { }
             } message: {
-                Text("请至少添加一组训练数据")
+                Text("填写目标并点击完成本组后，再结束训练。")
             }
             .alert("确认删除", isPresented: $showDiscardAlert) {
                 Button("取消", role: .cancel) { }
@@ -179,6 +229,10 @@ struct RecordView: View {
                 }
                 loadQuickTemplates()
                 loadActivePlan()
+                viewModel.refreshCoverageScore()
+            }
+            .onChange(of: viewModel.isWorkoutActive) { active in
+                if !active { restUntil = nil }
             }
             .onChange(of: appState.shouldResumeWorkout) { _ in
                 handlePendingRecoveryRequest()
@@ -209,6 +263,42 @@ struct RecordView: View {
         }
     }
 
+    private var stageHasEnded: Bool {
+        guard let activePlan else { return false }
+        return Calendar.current.startOfDay(for: Date()) > Calendar.current.startOfDay(for: activePlan.endDate)
+    }
+
+    private var goalDashboard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            if let planLoadError {
+                Text(planLoadError).foregroundColor(Theme.Colors.error)
+                Button("重新读取计划", action: loadActivePlan)
+            } else if let plan = activePlan {
+                HStack(spacing: Theme.Spacing.sm) {
+                    Image(systemName: plan.goal.symbol)
+                        .foregroundColor(Theme.Colors.accent)
+                    Text(plan.goal.displayName).fontWeight(.semibold)
+                    if stageHasEnded {
+                        Text("· 阶段已结束")
+                    } else if let weeklyPlan {
+                        Text("· 第 \(weeklyPlan.week.weekIndex) 周 · 本周 \(weeklyPlan.completedCount)/\(weeklyPlan.totalCount) 次")
+                    }
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+                if !stageHasEnded { todayPlanSection }
+                Button(stageHasEnded ? "评估当前阶段" : "查看阶段进展") {
+                    reviewPlan = plan
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("goal-review")
+            }
+        }
+        .padding().frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Colors.surface).cornerRadius(Theme.CornerRadius.medium)
+        .padding(.horizontal, Theme.Spacing.xl)
+    }
+
     @ViewBuilder
     private var todayPlanSection: some View {
         if let weeklyPlan {
@@ -216,10 +306,12 @@ struct RecordView: View {
                 weeklyPlan: weeklyPlan,
                 onStart: { startRecommendedPlanSession(weeklyPlan) },
                 onSelectSession: { startPlanSession($0, in: weeklyPlan.plan) },
-                onAdjust: { showTrainingManagement = true },
+                onAdjust: {
+                    if activePlan?.goalPreferences?.experience != nil { showGoalSetup = true }
+                    else { showTrainingManagement = true }
+                },
                 onSkip: { updatePlanSessionStatus($0, status: .skipped) }
             )
-            .padding(.horizontal, Theme.Spacing.xl)
         }
     }
 
@@ -251,7 +343,7 @@ struct RecordView: View {
                         Text("继续训练")
                     }
                     .font(Theme.Fonts.headline)
-                    .foregroundColor(.white)
+                    .foregroundColor(Theme.Colors.onAccent)
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(Theme.Colors.accent)
@@ -270,94 +362,44 @@ struct RecordView: View {
                 Spacer()
             }
         } else {
-            // No unfinished workout - show start new + template quick-pick
-            ScrollView {
-                VStack(spacing: Theme.Spacing.lg) {
-                    Spacer().frame(height: 40)
+            GeometryReader { geometry in
+                let horizontalMargin: CGFloat = 10
+                let previousWidth = geometry.size.width - 2 * Theme.Spacing.xl
+                let cardWidth = max(0, min(previousWidth * 1.2, geometry.size.width - 2 * horizontalMargin))
 
-                    Image(systemName: "figure.strengthtraining.traditional")
-                        .font(.system(size: 72))
-                        .foregroundColor(Theme.Colors.textMuted)
+                ScrollView {
+                    VStack(spacing: Theme.Spacing.lg) {
+                        if activePlan != nil || planLoadError != nil { goalDashboard }
 
-                    VStack(spacing: Theme.Spacing.sm) {
-                        Text("开始训练")
-                            .font(Theme.Fonts.title)
-                            .foregroundColor(Theme.Colors.textPrimary)
-
-                        Text("记录每一次进步")
-                            .font(Theme.Fonts.body)
-                            .foregroundColor(Theme.Colors.textMuted)
-                    }
-
-                    todayPlanSection
-
-                    Button {
-                        showCountdown = true
-                    } label: {
-                        Text("开始自由训练")
-                            .font(Theme.Fonts.headline)
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Theme.Colors.accent)
-                            .cornerRadius(Theme.CornerRadius.medium)
-                    }
-                    .padding(.horizontal, Theme.Spacing.xl)
-
-                    // Template quick-start section
-                    if !quickTemplates.isEmpty {
-                        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                            Text("从模板开始")
-                                .font(Theme.Fonts.headline)
-                                .foregroundColor(Theme.Colors.textPrimary)
-                                .padding(.horizontal, Theme.Spacing.xl)
-
-                            ForEach(Array(quickTemplates.prefix(3).enumerated()), id: \.element.id) { _, template in
-                                let detail = templateDetails[template.id]
-                                TemplateQuickStartCard(
-                                    templateName: template.name,
-                                    exerciseCount: detail?.count ?? 0,
-                                    exercisePreview: detail?.names ?? [],
-                                    onTap: { startFromTemplate(template) }
-                                )
-                                .padding(.horizontal, Theme.Spacing.xl)
-                            }
-
-                            if quickTemplates.count > 3 {
-                                Button {
-                                    showTrainingManagement = true
-                                } label: {
-                                    Text("更多模板 (\(quickTemplates.count) 个)")
-                                        .font(Theme.Fonts.body)
-                                        .foregroundColor(Theme.Colors.accent)
-                                        .frame(maxWidth: .infinity)
-                                        .padding()
-                                }
-                                .padding(.horizontal, Theme.Spacing.xl)
-                            }
+                        VStack(spacing: 92) {
+                            trainingEntry("训练目标") { showGoalSetup = true }
+                                .accessibilityIdentifier("goal-setup")
+                                .disabled(planLoadError != nil)
+                            trainingEntry("自由训练") { showCountdown = true }
+                            trainingEntry("模版训练") { showTemplateList = true }
                         }
+                        .frame(width: cardWidth)
                     }
-
-                    Button {
-                        showTrainingManagement = true
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "slider.horizontal.3")
-                            Text("训练管理")
-                        }
-                        .font(Theme.Fonts.body)
-                        .foregroundColor(Theme.Colors.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Theme.Colors.surface)
-                        .cornerRadius(Theme.CornerRadius.medium)
-                    }
-                    .padding(.horizontal, Theme.Spacing.xl)
-
-                    Spacer().frame(height: 40)
+                    .padding(.vertical, Theme.Spacing.sm)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: geometry.size.height)
                 }
             }
         }
+    }
+
+    private func trainingEntry(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.title3.weight(.bold))
+                .foregroundColor(.white)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, Theme.Spacing.sm)
+                .frame(maxWidth: .infinity, minHeight: 60)
+                .background(Theme.Colors.accent, in: RoundedRectangle(cornerRadius: Theme.CornerRadius.medium))
+        }
+        .buttonStyle(.plain)
     }
 
     private func formatDate(_ date: Date) -> String {
@@ -405,9 +447,17 @@ struct RecordView: View {
         do {
             try planRepository.markPastDueSessionsSkipped(currentDate: Date())
             let plan = try planRepository.getActivePlan()
-            weeklyPlan = weeklyPlanResolver.resolve(plan: plan)
+            activePlan = plan
+            if let plan {
+                try DatabaseManager.shared.connect()
+                let display = StageEvaluationCalculator().displayPlan(plan,
+                    workouts: try DatabaseManager.shared.getAllCompletedWorkouts())
+                weeklyPlan = weeklyPlanResolver.resolve(plan: display)
+            } else { weeklyPlan = nil }
+            planLoadError = nil
         } catch {
-            print("Error loading active plan: \(error)")
+            planLoadError = "训练计划读取失败，请重试。"
+            activePlan = nil
             weeklyPlan = nil
         }
     }
@@ -441,6 +491,20 @@ struct RecordView: View {
     private var activeWorkoutView: some View {
         VStack(spacing: 0) {
             timerHeader
+            Text("完成一组后点勾；结束时只保存已完成组。")
+                .font(.caption).foregroundColor(Theme.Colors.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
+            if let restUntil {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let seconds = max(0, Int(restUntil.timeIntervalSince(context.date)))
+                    HStack {
+                        Label(seconds > 0 ? "休息 \(seconds / 60):\(String(format: "%02d", seconds % 60))" : "休息结束", systemImage: "timer")
+                        Spacer()
+                        Button("跳过") { self.restUntil = nil }
+                    }.font(.subheadline).padding(.horizontal).padding(.vertical, 8)
+                        .background(Theme.Colors.surface2)
+                }
+            }
 
             ScrollView {
                 VStack(spacing: Theme.Spacing.md) {
@@ -454,6 +518,15 @@ struct RecordView: View {
                             onUpdateSet: { setId, weight, reps in
                                 viewModel.updateSet(setId, weight: weight, reps: reps, in: we)
                             },
+                            onToggleSetCompletion: { setId in
+                                viewModel.toggleSetCompletion(setId, in: we)
+                                if viewModel.workoutExercises.first(where: { $0.id == we.id })?.sets.first(where: { $0.id == setId })?.isCompleted == true {
+                                    let seconds = activePlan?.weeks.flatMap(\.days).flatMap(\.exercisePrescriptions)
+                                        .first { $0.exerciseName == we.exerciseName }?.restSeconds ?? 60
+                                    restUntil = Date().addingTimeInterval(Double(seconds))
+                                } else { restUntil = nil }
+                            },
+                            onReplace: { exerciseToReplace = we; showExerciseSearch = true },
                             onRequestDeleteExercise: {
                                 pendingDiscardAction = { viewModel.deleteExercise(we) }
                                 showDiscardAlert = true
@@ -483,7 +556,7 @@ struct RecordView: View {
                 VStack(alignment: .trailing) {
                     Text("\(viewModel.workoutExercises.count) 个动作")
                         .font(Theme.Fonts.body)
-                    Text("\(viewModel.totalSets) 组")
+                    Text("已完成 \(viewModel.workoutExercises.flatMap(\.sets).filter { $0.isCompleted && $0.setType != .warmup }.count) / \(viewModel.totalSets) 组")
                         .font(Theme.Fonts.caption)
                         .foregroundColor(Theme.Colors.textMuted)
                 }
@@ -521,6 +594,7 @@ struct RecordView: View {
     }
 }
 
+// MARK: - Coverage Decision
 // MARK: - Weekly Plan Cards
 private struct WeeklyPlanCard: View {
     let weeklyPlan: WeeklyTrainingPlan
@@ -535,28 +609,14 @@ private struct WeeklyPlanCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("本周计划")
-                        .font(Theme.Fonts.caption)
-                        .foregroundColor(Theme.Colors.textMuted)
-                    Text(recommendedSession?.title ?? "本周计划已完成")
-                        .font(Theme.Fonts.headline)
-                        .foregroundColor(Theme.Colors.textPrimary)
-                    Text(summaryText)
-                        .font(Theme.Fonts.caption)
-                        .foregroundColor(Theme.Colors.textMuted)
-                }
-                Spacer()
-                progressBadge
+            Text(recommendedSession?.title ?? "本周训练安排已结束")
+                .font(Theme.Fonts.headline)
+                .foregroundColor(Theme.Colors.textPrimary)
+            if recommendedSession != nil, let minutes = plan.recommendedSessionMinutes {
+                Text("预计 \(minutes) 分钟")
+                    .font(.caption)
+                    .foregroundColor(Theme.Colors.textSecondary)
             }
-
-            ProgressView(value: weeklyPlan.completionRate)
-                .tint(Theme.Colors.accent)
-
-            Text("本周推荐按顺序完成，也可任意选择训练。")
-                .font(Theme.Fonts.caption)
-                .foregroundColor(Theme.Colors.textMuted)
 
             if let recommendedSession {
                 if !recommendedSession.suggestedExerciseNames.isEmpty {
@@ -566,19 +626,20 @@ private struct WeeklyPlanCard: View {
                         .lineLimit(2)
                 }
 
-                if let note = recommendedSession.note {
-                    Text(note)
-                        .font(Theme.Fonts.caption)
-                        .foregroundColor(Theme.Colors.textMuted)
-                }
             } else {
                 Text("本周训练任务已经完成，可以开始自由训练或调整计划。")
                     .font(Theme.Fonts.body)
-                    .foregroundColor(Theme.Colors.textMuted)
+                    .foregroundColor(Theme.Colors.textSecondary)
             }
 
             if isExpanded {
-                VStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("本周可按顺序完成，也可以选择其他任务。")
+                        .font(.caption).foregroundColor(Theme.Colors.textSecondary)
+                    Text(coverageTargetText).font(.caption).foregroundColor(Theme.Colors.accent)
+                    if let note = recommendedSession?.note {
+                        Text(note).font(.caption).foregroundColor(Theme.Colors.textSecondary)
+                    }
                     ForEach(weeklyPlan.sessions) { session in
                         WeeklyPlanSessionRow(
                             session: session,
@@ -593,7 +654,7 @@ private struct WeeklyPlanCard: View {
                 Button(action: onStart) {
                     Label(primaryActionTitle, systemImage: recommendedSession == nil ? "checkmark.circle.fill" : "play.fill")
                         .font(Theme.Fonts.body)
-                        .foregroundColor(.white)
+                        .foregroundColor(Theme.Colors.onAccent)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(primaryActionColor)
@@ -621,42 +682,26 @@ private struct WeeklyPlanCard: View {
                 }
             }
         }
-        .padding()
-        .background(Theme.Colors.surface)
-        .cornerRadius(Theme.CornerRadius.medium)
         .accessibilityIdentifier("weekly-plan-card")
     }
 
-    private var summaryText: String {
-        var parts: [String] = []
-        parts.append("第 \(weeklyPlan.week.weekIndex) 周")
-        parts.append("\(weeklyPlan.completedCount)/\(weeklyPlan.totalCount) 已完成")
-        if let recommendedSession, !recommendedSession.targetBodyParts.isEmpty {
-            parts.append(recommendedSession.targetBodyParts.map(\.displayName).joined(separator: " / "))
-        }
-        if let minutes = plan.recommendedSessionMinutes {
-            parts.append("预计 \(minutes) 分钟")
-        }
-        return parts.joined(separator: " · ")
-    }
-
     private var primaryActionTitle: String {
-        recommendedSession == nil ? "本周已完成" : "开始推荐训练"
+        recommendedSession == nil ? "本周已完成" : "开始本次训练"
     }
 
     private var primaryActionColor: Color {
         recommendedSession == nil ? Theme.Colors.success.opacity(0.7) : Theme.Colors.accent
     }
 
-    private var progressBadge: some View {
-        Text("\(Int(weeklyPlan.completionRate * 100))%")
-            .font(Theme.Fonts.caption)
-            .foregroundColor(Theme.Colors.accent)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Theme.Colors.accent.opacity(0.12))
-            .cornerRadius(6)
+    private var coverageTargetText: String {
+        let targetParts = Array(Set(weeklyPlan.sessions.flatMap(\.targetBodyParts))).prefix(3)
+        guard !targetParts.isEmpty else {
+            return "本周覆盖目标：按计划补齐主要肌群"
+        }
+        return "本周覆盖目标：" + targetParts.map(\.displayName).joined(separator: " / ")
     }
+
+
 }
 
 private struct WeeklyPlanSessionRow: View {
@@ -880,6 +925,8 @@ struct ExerciseCardView: View {
     let onAddSet: () -> Void
     let onDeleteSet: (String) -> Void
     let onUpdateSet: (String, Double, Int) -> Void
+    let onToggleSetCompletion: (String) -> Void
+    let onReplace: () -> Void
     let onRequestDeleteExercise: () -> Void
 
     var body: some View {
@@ -900,7 +947,7 @@ struct ExerciseCardView: View {
                                 .foregroundColor(workoutExercise.bodyPart.themeColor)
 
                             if !isExpanded, let lastSets = workoutExercise.lastSets, !lastSets.isEmpty {
-                                Text("上次: \(formatLastSets(lastSets))")
+                                Text("上次: \(formatLastSets(lastSets, unit: workoutExercise.unit))")
                                     .font(.system(size: 11))
                                     .foregroundColor(Theme.Colors.textMuted)
                             }
@@ -930,7 +977,7 @@ struct ExerciseCardView: View {
                         Image(systemName: "clock.arrow.circlepath")
                             .font(.caption)
                             .foregroundColor(Theme.Colors.textMuted)
-                        Text("上次: \(formatLastSets(lastSets))")
+                        Text("上次: \(formatLastSets(lastSets, unit: workoutExercise.unit))")
                             .font(Theme.Fonts.caption)
                             .foregroundColor(Theme.Colors.textMuted)
                         Spacer()
@@ -946,9 +993,13 @@ struct ExerciseCardView: View {
                         set: set,
                         unit: workoutExercise.unit,
                         onUpdate: { weight, reps in onUpdateSet(set.id, weight, reps) },
-                        onDelete: { onDeleteSet(set.id) }
+                        onDelete: { onDeleteSet(set.id) },
+                        onToggleComplete: { onToggleSetCompletion(set.id) }
                     )
                 }
+
+                Button("替换动作", action: onReplace)
+                    .font(.caption).disabled(workoutExercise.sets.contains(where: \.isCompleted))
 
                 Button(action: onAddSet) {
                     HStack {
@@ -966,9 +1017,12 @@ struct ExerciseCardView: View {
         .cornerRadius(Theme.CornerRadius.medium)
     }
 
-    private func formatLastSets(_ sets: [ExerciseSetDisplay]) -> String {
+    private func formatLastSets(_ sets: [ExerciseSetDisplay], unit: ExerciseUnit) -> String {
         let validSets = sets.prefix(3)
         let parts = validSets.map { set in
+            if unit == .duration {
+                return formatMinutes(set.weight)
+            }
             if set.weight > 0 && set.reps > 0 {
                 return String(format: "%.1f×%d", set.weight, set.reps)
             } else if set.weight > 0 {
@@ -983,6 +1037,13 @@ struct ExerciseCardView: View {
         }
         return result
     }
+
+    private func formatMinutes(_ value: Double) -> String {
+        if value.truncatingRemainder(dividingBy: 1) == 0 {
+            return String(format: "%.0f分钟", value)
+        }
+        return String(format: "%.1f分钟", value)
+    }
 }
 
 struct SwipeableSetRow: View {
@@ -990,99 +1051,55 @@ struct SwipeableSetRow: View {
     let unit: ExerciseUnit
     let onUpdate: (Double, Int) -> Void
     let onDelete: () -> Void
-
-    @State private var weightText: String = ""
-    @State private var repsText: String = ""
-
-    private var unitLabel: String {
-        switch unit {
-        case .weight: return "kg"
-        case .reps: return "次"
-        case .duration: return "分钟"
-        }
-    }
-
-    private var valuePlaceholder: String {
-        switch unit {
-        case .weight: return "0"
-        case .reps: return "0"
-        case .duration: return "0"
-        }
-    }
+    let onToggleComplete: () -> Void
+    @State private var valueText = ""
+    @State private var repsText = ""
 
     var body: some View {
         HStack(spacing: Theme.Spacing.sm) {
-            Text("\(set.setNumber)")
-                .font(Theme.Fonts.caption)
-                .fontWeight(.semibold)
-                .foregroundColor(Theme.Colors.textSecondary)
-                .frame(width: 30, height: 30)
-                .background(Theme.Colors.surface2)
-                .cornerRadius(6)
-
-            TextField(valuePlaceholder, text: $weightText)
-                .keyboardType(unit == .duration ? .numberPad : .decimalPad)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 80)
-                .onAppear {
-                if set.weight > 0 {
-                    if unit == .duration {
-                        weightText = "\(Int(set.weight))"
-                    } else {
-                        weightText = String(format: "%.1f", set.weight)
-                    }
-                } else {
-                    weightText = ""
-                }
-            }
-                .onChange(of: weightText) { newValue in
-                    if unit == .duration {
-                        if let weight = Int(newValue), weight > 0 {
-                            onUpdate(Double(weight), repsText.isEmpty ? 0 : Int(repsText) ?? 0)
-                        }
-                    } else {
-                        if let weight = Double(newValue), weight > 0 {
-                            onUpdate(weight, repsText.isEmpty ? 0 : Int(repsText) ?? 0)
-                        }
-                    }
-                }
-
-            Text(unitLabel)
-                .font(Theme.Fonts.body)
-                .foregroundColor(Color.white)
-
-            if unit != .duration {
-                TextField("0", text: $repsText)
-                    .keyboardType(.numberPad)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 60)
-                    .onAppear { repsText = set.reps > 0 ? "\(set.reps)" : "" }
-                    .onChange(of: repsText) { newValue in
-                        if let reps = Int(newValue), let weight = Double(weightText), weight > 0 {
-                            onUpdate(weight, reps)
-                        }
-                    }
-
+            Text("\(set.setNumber)").font(.caption.bold()).frame(width: 26)
+            if unit == .reps {
+                TextField("0", text: $repsText).keyboardType(.numberPad)
+                    .textFieldStyle(.roundedBorder).frame(minWidth: 55)
+                    .accessibilityLabel("次数")
+                    .onChange(of: repsText) { _ in update() }
                 Text("次")
-                    .font(Theme.Fonts.body)
-                    .foregroundColor(Color.white)
+            } else {
+                TextField("0", text: $valueText).keyboardType(.decimalPad)
+                    .textFieldStyle(.roundedBorder).frame(minWidth: 55)
+                    .accessibilityLabel(unit == .duration ? "分钟数" : "重量")
+                    .onChange(of: valueText) { _ in update() }
+                Text(unit == .duration ? "分钟" : "kg")
+                if unit == .weight {
+                    TextField("0", text: $repsText).keyboardType(.numberPad)
+                        .textFieldStyle(.roundedBorder).frame(minWidth: 45)
+                        .accessibilityLabel("次数")
+                        .onChange(of: repsText) { _ in update() }
+                    Text("次")
+                }
             }
-
-            Spacer()
-
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundColor(set.setType == .warmup ? Theme.Colors.warning : Theme.Colors.success)
-                .font(.title2)
+            Button(action: onToggleComplete) {
+                Image(systemName: set.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.title2).foregroundColor(set.isCompleted ? Theme.Colors.accent : Theme.Colors.textSecondary)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(set.isCompleted ? "撤销本组完成" : "完成本组")
         }
-        .padding(.vertical, Theme.Spacing.xs)
+        .font(Theme.Fonts.body).padding(.vertical, Theme.Spacing.xs)
         .opacity(set.setType == .warmup ? 0.7 : 1)
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button(role: .destructive) {
-                onDelete()
-            } label: {
-                Label("删除", systemImage: "trash")
-            }
+        .onAppear {
+            valueText = set.weight > 0 ? String(format: "%g", set.weight) : ""
+            repsText = set.reps > 0 ? "\(set.reps)" : ""
         }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(role: .destructive, action: onDelete) { Label("删除", systemImage: "trash") }
+        }
+    }
+
+    private func update() {
+        let value = Double(valueText.replacingOccurrences(of: ",", with: ".")) ?? 0
+        onUpdate(unit == .reps ? 0 : max(0, value), unit == .duration ? 0 : max(0, Int(repsText) ?? 0))
     }
 }
 
@@ -1196,7 +1213,7 @@ struct WorkoutRecoveryView: View {
                             Text("继续训练")
                         }
                         .font(Theme.Fonts.headline)
-                        .foregroundColor(.white)
+                        .foregroundColor(Theme.Colors.onAccent)
                         .frame(maxWidth: .infinity)
                         .padding()
                         .background(Theme.Colors.accent)

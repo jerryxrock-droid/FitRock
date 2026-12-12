@@ -68,6 +68,8 @@ struct TrainingPlanPreferences: Codable, Equatable {
     var excludedExerciseNames: [String]
     var rotationLevel: TrainingPlanRotationLevel
     var enableWeakPointBoost: Bool
+    var experience: TrainingExperience?
+    var environment: TrainingEnvironment?
 
     init(
         goal: TrainingPlanGoal,
@@ -80,7 +82,9 @@ struct TrainingPlanPreferences: Codable, Equatable {
         lockedExerciseNames: [String] = [],
         excludedExerciseNames: [String] = [],
         rotationLevel: TrainingPlanRotationLevel = .moderate,
-        enableWeakPointBoost: Bool = true
+        enableWeakPointBoost: Bool = true,
+        experience: TrainingExperience? = nil,
+        environment: TrainingEnvironment? = nil
     ) {
         self.goal = goal
         self.preferredDaysPerWeek = preferredDaysPerWeek
@@ -93,6 +97,8 @@ struct TrainingPlanPreferences: Codable, Equatable {
         self.excludedExerciseNames = excludedExerciseNames
         self.rotationLevel = rotationLevel
         self.enableWeakPointBoost = enableWeakPointBoost
+        self.experience = experience
+        self.environment = environment
     }
 
     static let `default` = TrainingPlanPreferences(
@@ -121,6 +127,8 @@ struct TrainingPlanPreferences: Codable, Equatable {
         case excludedExerciseNames
         case rotationLevel
         case enableWeakPointBoost
+        case experience
+        case environment
     }
 
     init(from decoder: Decoder) throws {
@@ -136,6 +144,8 @@ struct TrainingPlanPreferences: Codable, Equatable {
         excludedExerciseNames = try container.decodeIfPresent([String].self, forKey: .excludedExerciseNames) ?? []
         rotationLevel = try container.decodeIfPresent(TrainingPlanRotationLevel.self, forKey: .rotationLevel) ?? .moderate
         enableWeakPointBoost = try container.decodeIfPresent(Bool.self, forKey: .enableWeakPointBoost) ?? true
+        experience = try container.decodeIfPresent(TrainingExperience.self, forKey: .experience)
+        environment = try container.decodeIfPresent(TrainingEnvironment.self, forKey: .environment)
     }
 }
 
@@ -144,7 +154,6 @@ struct TrainingPlanRecommendationEngine {
         workouts: [Workout],
         heatmapSummary: MuscleHeatmapSummary,
         preferences: TrainingPlanPreferences = .default,
-        healthSnapshot: HealthMetricsSnapshot? = nil,
         catalogItems: [ExerciseCatalogItem] = [],
         startDate: Date = Date(),
         calendar: Calendar = .current
@@ -155,7 +164,7 @@ struct TrainingPlanRecommendationEngine {
         let recent7 = completed.filter { $0.startTime >= (calendar.date(byAdding: .day, value: -7, to: startDate) ?? startDate) }
         let averageSessionMinutes = recent30.isEmpty ? 60 : Int(recent30.reduce(0) { $0 + $1.duration } / Double(recent30.count) / 60)
         let daysPerWeek = preferences.preferredDaysPerWeek ?? inferredDaysPerWeek(from: recent30, goal: preferences.goal)
-        let pattern = weeklyPattern(
+        let pattern = preferences.experience != nil && preferences.splitStyle != .custom && preferences.splitStyle != .ppl ? goalPattern(goal: preferences.goal, days: daysPerWeek, splitStyle: preferences.splitStyle) : weeklyPattern(
             goal: preferences.goal,
             splitStyle: preferences.splitStyle,
             daysPerWeek: daysPerWeek,
@@ -174,6 +183,8 @@ struct TrainingPlanRecommendationEngine {
 
         var weeks: [TrainingPlanWeek] = []
         var usedNamesInPlan: Set<String> = []
+        let prescriptionBuilder = TrainingPlanPrescriptionBuilder()
+
         for week in 0..<4 {
             var days: [TrainingPlanDay] = []
             var usedNamesThisWeek: Set<String> = []
@@ -190,7 +201,10 @@ struct TrainingPlanRecommendationEngine {
                     sessionOffset: sessionOffset
                 )
                 let displayDate = calendar.date(byAdding: .day, value: min(sessionOffset, 6), to: weekStart) ?? weekStart
-                let suggestions = exerciseSuggestions(
+                let suggestions = preferences.experience != nil ? goalExerciseNames(
+                    targets: targetBodyParts, preferences: preferences, catalogItems: catalogItems,
+                    maxCount: exerciseCount(for: sessionMinutes, weekIndex: 0), weekIndex: week
+                ) : exerciseSuggestions(
                     for: targetBodyParts,
                     maxCount: exerciseCount(for: sessionMinutes, weekIndex: week),
                     equipmentPreference: preferences.equipmentPreference,
@@ -205,6 +219,42 @@ struct TrainingPlanRecommendationEngine {
                     usedNamesInPlan: usedNamesInPlan,
                     usedNamesThisWeek: &usedNamesThisWeek
                 )
+                var prescriptions = prescriptionBuilder.prescriptions(
+                    for: suggestions,
+                    targetBodyParts: targetBodyParts,
+                    weekIndex: week,
+                    workouts: completed,
+                    catalogItems: catalogItems
+                )
+                if preferences.experience != nil {
+                    // Stable targets across the stage; progress is reviewed rather than automatically increased.
+                    prescriptions = prescriptionBuilder.prescriptions(for: suggestions, targetBodyParts: targetBodyParts,
+                        weekIndex: 0, workouts: completed, catalogItems: catalogItems)
+                    for index in prescriptions.indices {
+                        let name = prescriptions[index].exerciseName
+                        let catalogPart = catalogItems.first { $0.nameZh == name }?.bodyPart
+                        prescriptions[index].bodyPart = catalogPart ?? GoalExerciseRules.bodyPart(for: name)
+                            ?? BodyPart.allCases.first { fallbackNames(for: $0).contains(name) } ?? targetBodyParts.first
+                        if let environment = preferences.environment, environment != .gym, let unit = GoalExerciseRules.unit(for: name) {
+                            prescriptions[index].unit = unit
+                            if unit == .duration {
+                                prescriptions[index].setCount = 1
+                                prescriptions[index].targetDurationMinutes = name == "原地快走" ? 10 : 0.5
+                                prescriptions[index].targetRepsMin = nil
+                                prescriptions[index].targetRepsMax = nil
+                            }
+                        }
+                        if preferences.goal == .strength && index == 0 && prescriptions[index].unit != .duration {
+                            prescriptions[index].restSeconds = 120
+                            prescriptions[index].targetRepsMin = 6
+                            prescriptions[index].targetRepsMax = 8
+                            prescriptions[index].note = "主要动作保持稳定，参数仅作起始参考，训练中可修改。"
+                        }
+                    }
+                    if preferences.experience == .starting || preferences.goal == .wellness {
+                        for index in prescriptions.indices { prescriptions[index].setCount = min(prescriptions[index].setCount, 2) }
+                    }
+                }
                 usedNamesInPlan.formUnion(suggestions)
                 days.append(TrainingPlanDay(
                     date: displayDate,
@@ -214,8 +264,11 @@ struct TrainingPlanRecommendationEngine {
                     title: prescription.title,
                     targetBodyParts: targetBodyParts,
                     suggestedExerciseNames: suggestions,
+                    exercisePrescriptions: prescriptions,
                     status: .planned,
-                    note: weekNote(for: strategy, weakBodyParts: weakBodyParts)
+                    note: preferences.experience != nil ? (preferences.rotationLevel == .stable
+                        ? "本阶段保持动作与起始目标稳定，可按实际情况调整；完成后手动评估。"
+                        : "在器械和排除条件允许时，按已确认的轮换偏好安排动作；目标参数仍可调整。") : weekNote(for: strategy, weakBodyParts: weakBodyParts)
                 ))
             }
             weeks.append(TrainingPlanWeek(weekIndex: week + 1, days: days))
@@ -233,8 +286,7 @@ struct TrainingPlanRecommendationEngine {
             lockedExerciseCount: lockedNames.count,
             excludedExerciseCount: excludedNames.count,
             enableWeakPointBoost: preferences.enableWeakPointBoost,
-            weakBodyParts: weakBodyParts,
-            healthSnapshot: healthSnapshot
+            weakBodyParts: weakBodyParts
         )
 
         return TrainingPlan(
@@ -245,10 +297,87 @@ struct TrainingPlanRecommendationEngine {
             startDate: normalizedStart,
             endDate: endDate,
             weeks: weeks,
-            healthSnapshot: healthSnapshot,
             recommendedSessionMinutes: sessionMinutes,
-            equipmentPreference: preferences.equipmentPreference
+            equipmentPreference: preferences.equipmentPreference,
+            goalPreferences: preferences
         )
+    }
+
+    private func goalPattern(goal: TrainingPlanGoal, days: Int, splitStyle: TrainingPlanSplitStyle) -> [Int: (title: String, bodyParts: [BodyPart])] {
+        let templates: [(String, [BodyPart])]
+        if splitStyle == .upperLower {
+            let upperLower: [(String, [BodyPart])] = [("上肢 A", [.chest, .back, .shoulders]),
+                ("下肢 A", [.legs, .core]), ("上肢 B", [.back, .chest, .arms]), ("下肢 B", [.legs, .core])]
+            return Dictionary(uniqueKeysWithValues: (0..<days).map { index in
+                let entry = upperLower[index % upperLower.count]
+                return (index, (title: entry.0, bodyParts: entry.1))
+            })
+        }
+        switch goal {
+        case .fatLoss:
+            templates = [("全身力量 A", [.legs, .chest, .back]), ("力量与活动", [.legs, .core, .cardio]),
+                ("全身力量 B", [.back, .shoulders, .legs])]
+        case .strength:
+            templates = [("主要动作 A", [.legs, .chest, .back]), ("主要动作 B", [.back, .shoulders, .core]),
+                ("主要动作 C", [.legs, .chest, .back])]
+        case .wellness:
+            templates = [("全身活动 A", [.legs, .back, .core]), ("全身活动 B", [.chest, .legs, .cardio]),
+                ("全身活动 C", [.back, .shoulders, .core])]
+        default:
+            templates = [("全身 A", [.chest, .back, .legs]), ("全身 B", [.shoulders, .legs, .core]),
+                ("全身 C", [.back, .chest, .arms])]
+        }
+        return Dictionary(uniqueKeysWithValues: (0..<days).map { index in
+            let template = templates[index % templates.count]
+            return (index, (title: template.0, bodyParts: template.1))
+        })
+    }
+
+    private func goalExerciseNames(targets: [BodyPart], preferences: TrainingPlanPreferences,
+                                   catalogItems: [ExerciseCatalogItem], maxCount: Int, weekIndex: Int) -> [String] {
+        let environment = preferences.environment ?? .gym
+        let excluded = Set(preferences.excludedExerciseNames.map(normalizeName))
+        let groups = targets.map { part -> [String] in
+            let names: [String]
+            switch environment {
+            case .bodyweight: names = GoalExerciseRules.bodyweight[part] ?? []
+            case .dumbbells: names = (GoalExerciseRules.dumbbells[part] ?? []) + (GoalExerciseRules.bodyweight[part] ?? [])
+            case .gym:
+                let catalog = catalogItems.filter { $0.bodyPart == part }
+                let preferred = catalog.filter { item in
+                    switch preferences.equipmentPreference {
+                    case .machine: return item.equipmentId != nil
+                    case .freeWeight: return item.nameZh.contains("哑铃") || item.nameZh.contains("杠铃")
+                    case .noPreference: return true
+                    }
+                }
+                names = preferred.map(\.nameZh) + catalog.map(\.nameZh) + fallbackNames(for: part)
+            }
+            let eligible = names.filter { name in
+                let aliases = catalogItems.filter { normalizeName($0.nameZh) == normalizeName(name) }
+                    .compactMap(\.nameEn).map(normalizeName)
+                return !excluded.contains(normalizeName(name)) && !aliases.contains(where: excluded.contains)
+            }
+            var seen = Set<String>()
+            let unique = eligible.filter { seen.insert(normalizeName($0)).inserted }
+            let locked = unique.filter { preferences.lockedExerciseNames.contains($0) }
+            let remaining = unique.filter { !preferences.lockedExerciseNames.contains($0) }
+            guard preferences.rotationLevel != .stable, !remaining.isEmpty else { return locked + remaining }
+            let step = preferences.rotationLevel == .highVariation ? 2 : 1
+            let offset = (weekIndex * step) % remaining.count
+            return locked + Array(remaining.dropFirst(offset)) + Array(remaining.prefix(offset))
+        }
+        // Round-robin includes each target before adding a second exercise for one body part.
+        var result: [String] = []
+        let limit = preferences.goal == .wellness || preferences.experience == .starting ? min(maxCount, 4) : maxCount
+        for offset in 0..<(groups.map(\.count).max() ?? 0) {
+            for group in groups where group.indices.contains(offset) {
+                let name = group[offset]
+                if !result.contains(name) { result.append(name) }
+                if result.count >= limit { return result }
+            }
+        }
+        return result
     }
 
     private func inferredDaysPerWeek(from recent30: [Workout], goal: TrainingPlanGoal) -> Int {
@@ -322,6 +451,8 @@ struct TrainingPlanRecommendationEngine {
                     5: ("弱项补强", needsLegs ? [.legs, .core] : [.chest, .back, .shoulders]),
                     6: ("核心恢复", [.core, .cardio])
                 ].limited(to: daysPerWeek)
+            case .strength, .wellness:
+                return weeklyPattern(goal: goal, splitStyle: .fullBody, daysPerWeek: daysPerWeek, missingMuscles: missingMuscles, customSessionTemplates: [])
             case .ppl:
                 return weeklyPattern(goal: goal, splitStyle: .ppl, daysPerWeek: daysPerWeek, missingMuscles: missingMuscles, customSessionTemplates: [])
             case .fullBody:
@@ -351,6 +482,8 @@ struct TrainingPlanRecommendationEngine {
                 5: ("弱项补强", needsLegs ? [.legs, .core] : [.chest, .back, .shoulders]),
                 6: ("核心恢复", [.core, .cardio])
             ].limited(to: daysPerWeek)
+        case .strength, .wellness:
+            return weeklyPattern(goal: goal, splitStyle: .fullBody, daysPerWeek: daysPerWeek, missingMuscles: missingMuscles, customSessionTemplates: [])
         case .ppl:
             return weeklyPattern(goal: goal, splitStyle: .ppl, daysPerWeek: daysPerWeek, missingMuscles: missingMuscles, customSessionTemplates: [])
         case .fullBody:
@@ -522,8 +655,7 @@ struct TrainingPlanRecommendationEngine {
         lockedExerciseCount: Int,
         excludedExerciseCount: Int,
         enableWeakPointBoost: Bool,
-        weakBodyParts: [BodyPart],
-        healthSnapshot: HealthMetricsSnapshot?
+        weakBodyParts: [BodyPart]
     ) -> String {
         var parts = ["近30天完成 \(recent30Count) 次训练，按每周 \(daysPerWeek) 天生成\(goal.displayName)。"]
         parts.append("按你选择的\(splitStyle.displayName)结构、\(rotationLevel.displayName)轮换生成。")
@@ -540,11 +672,7 @@ struct TrainingPlanRecommendationEngine {
         } else if !enableWeakPointBoost {
             parts.append("弱项补强已关闭。")
         }
-        if let energy = healthSnapshot?.activeEnergyKcal30d, energy > 0 {
-            parts.append("已参考近30天活动能量 \(Int(energy)) kcal。")
-        } else {
-            parts.append("健康数据未接入，已基于本地训练记录推荐。")
-        }
+        parts.append("已基于本地训练记录推荐。")
         if recent90Count > recent30Count {
             parts.append("近90天历史用于判断训练连续性。")
         }

@@ -1,0 +1,207 @@
+[
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Core/PathBuilder.swift",
+    "sha256": "1bc532e8b80685b8f081f11741171f484819ae58f07b540bac1ecd81f8274c15",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Core/SVGPathCommand.swift",
+    "sha256": "9f7504dec3e6e1a24d34321213c369ebbe474322d34a5e66e4d760af34eb5189",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Core/SVGPathParser.swift",
+    "sha256": "e7602f7aecffe2c2cbc045299415a592acf277faa8a2025fa8c48d32ffd77fa5",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Data/BodyPathData.swift",
+    "sha256": "e883a0b078dab26890ce1197520c6a091b173e2c6702ea8c1059d46cd78b71b9",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Data/FemaleBackPaths.swift",
+    "sha256": "be3a7eb44e8812dfb4946e871e794abe1c31498e4a616cc443e86026aa21dd2e",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Data/FemaleFrontPaths.swift",
+    "sha256": "f57e016f4cec1984332135779a04915f093e8b0dcd6bd89393028232b757bf70",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Data/MaleBackPaths.swift",
+    "sha256": "082fd52c64923f5a19b0632764edd85b13afdfdc87e8b61fd6243868363a6cda",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Data/MaleFrontPaths.swift",
+    "sha256": "0fc450daa30e0bab15cf5f558bcbaa7499960575af9c895c28e242cf49ed0740",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Data/Muscle.swift",
+    "sha256": "ef407fcce05595167a16c9693c1c5edc88fde11ef5a857c7b9482212023db1c1",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Data/MuscleSelection.swift",
+    "sha256": "7a66b3b91d53b0926f0dca0c6b755da3ca8938fb62806ba8bf12ca213049ed24",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Data/MuscleSide.swift",
+    "sha256": "4a86ebb01840ca9379b2bde6b169b9174814f034f6bea9defa5fab999ac1fa2f",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Extensions/Color+Extensions.swift",
+    "sha256": "71d2cc9dd98b5775ae9e390382e1effabfbdc2978229d1fa7acc57e65ab7a9e1",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Heatmap/ColorInterpolation.swift",
+    "sha256": "dee450191053cd2d9b584ed0145c30abff21e67b2411e698983502334edf1c48",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Heatmap/HeatmapColorScale.swift",
+    "sha256": "c2fecf858a46fc042b0fa178abaad3009ab3845921d45760bb3aa2e5c6c77b65",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Heatmap/HeatmapConfiguration.swift",
+    "sha256": "d53e609e8532b10f0d380ea5f2a943ba5a44b189c7c40fa4ba8a21ea9756b0b1",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Heatmap/MuscleFill.swift",
+    "sha256": "a12a8319020653b8c0e34c34487650f084e8a41c6cc7a704d813e7dace43d9bc",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Heatmap/MuscleIntensity.swift",
+    "sha256": "9f2418440fcdcd1993f33ea954ea9e50db05792cc1619f8091ccfe7310617345",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Rendering/BodyRenderer.swift",
+    "sha256": "a86914b5175d5e585ba0becec1b415de300ab357baaf282c27c08b859894cf86",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Rendering/PathCache.swift",
+    "sha256": "1dc087b205c9fba53aacdaeb6bebfd3ee04f3c69c337b20c1c27a2e3712f7803",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/ar.lproj/Localizable.strings",
+    "sha256": "3bf247682073fccb1fc9f3e70fadd874bb9e5238a1111176c70a590615d3532a",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/de.lproj/Localizable.strings",
+    "sha256": "0648ef848e528857bf159cc0b43f1c0bd1040a7a1ce59b720039ed6a52ad1326",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/en.lproj/Localizable.strings",
+    "sha256": "b6b187b18451bafb969b8bef5a1cf505b4b384163f86be6faa0206197821d201",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/es.lproj/Localizable.strings",
+    "sha256": "b774015109e8cfb6db064dcc80a0fd15f556adaa4362c7138536ed55c576e16c",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/fr.lproj/Localizable.strings",
+    "sha256": "f11b8074f3bde4d9b7821a7a9cd4bcc6f9627e1b4333455831e0ae5f976f3b92",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/ja.lproj/Localizable.strings",
+    "sha256": "70dbd64f99fa980302aab6f3cbcfa8183454b726d43d279acaf002800cec4462",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/ko.lproj/Localizable.strings",
+    "sha256": "e36a18bfa5df485ec92b63423d1f82ddb76419755b56a670814675fafea2c291",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/pt-BR.lproj/Localizable.strings",
+    "sha256": "b95e1fd324e62d81fdcf5d49314e7d11d1e3f28643a96d47e5247e8cb6eae5b5",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/ru.lproj/Localizable.strings",
+    "sha256": "05dae92575ab7f319cd51dc619bfcaf723747afd8f66b3ef115346a253b493c8",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/tr.lproj/Localizable.strings",
+    "sha256": "0438ff391aeb09130cfccea3e5a57344a1cc3665e3570a17b0a6c5d7b597d0a3",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Resources/zh-Hans.lproj/Localizable.strings",
+    "sha256": "2f26b84805311ad20cafb07c88209edf813273f49ea1312140623fec3bc5e2f4",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/AnimatedBodyView.swift",
+    "sha256": "70208b03d348e53539588743738df05becb8b1f3cb4dcf7bac3dbb2f2e9a14f3",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/BodyAccessibilityOverlay.swift",
+    "sha256": "4b41704f6703075f8584c055387f078988fd2c719e595840fb2e74ab5dd5c8c6",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/BodyView.swift",
+    "sha256": "dd50d6e01105d451ad9aaf17c73eb8b9b676800f8afdb12967af1f6968c41968",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/BodyViewStyle.swift",
+    "sha256": "068b5b36d828ed1c9cc200a92ec70cd9c093418304b51387fe808778b313940c",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/HeatmapLegendUIView.swift",
+    "sha256": "4499bb85f67699613ffce7f59123b1f2029658c873360fb4d78b383947f9c08c",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/HeatmapLegendView.swift",
+    "sha256": "df2aa54a039f2add8c3fabdf00a574605408809f260ed3278a1a114dbf52573c",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/InteractiveBodyOverlay.swift",
+    "sha256": "0ba48d3490575c367ab19925c4e91729a6b181e461cf35738afad2eff2f7edab",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/MuscleMapView.swift",
+    "sha256": "15d1ba908e531f63c1e372dc4c5382a3b88b4cd50e40bb7351133bd909fd2040",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/MuscleTooltip.swift",
+    "sha256": "9d8a354a1df8746c616c595e67be505357c69efd9f1799229bdb8ea75a44c16f",
+    "upstream_match": true
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/SelectionHistory.swift",
+    "sha256": "6a1e6040a2151631c998f1bbdb7416daf679c0f1165fcf2a8eab9b86446955d9",
+    "upstream_match": false
+  },
+  {
+    "file": "FitRock/MuscleMap/Sources/MuscleMap/Views/ZoomableBodyContainer.swift",
+    "sha256": "c41f0bd2e373f4e224e02549ef8b2ffffe430809edd57e2069f7bfdf21902155",
+    "upstream_match": false
+  }
+]

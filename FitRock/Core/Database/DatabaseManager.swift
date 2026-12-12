@@ -1,7 +1,7 @@
 import Foundation
 import SQLite
 
-final class DatabaseManager: FitRockRepository {
+final class DatabaseManager: RockFitRepository {
     static let shared = DatabaseManager()
 
     private var db: Connection?

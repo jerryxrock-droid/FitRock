@@ -12,11 +12,13 @@ struct TrainingManagementView: View {
     @State private var preferences: TrainingPlanPreferences = UserDefaultsTrainingPlanPreferencesStore.shared.load()
     @State private var generationError: String?
     @State private var showSavedMessage = false
+    @State private var guidanceApplied = false
+    private let guidanceProposal: GuidanceProposal?
 
     private let planRepository = UserDefaultsTrainingPlanRepository.shared
     private let preferencesStore = UserDefaultsTrainingPlanPreferencesStore.shared
     private let weeklyPlanResolver = WeeklyPlanResolver()
-    private let planGenerationService = TrainingPlanGenerationService()
+    @State private var showGoalSetup = false
 
     enum Tab: String, CaseIterable {
         case templates = "模板"
@@ -24,16 +26,23 @@ struct TrainingManagementView: View {
         case preferences = "计划偏好"
     }
 
+    init(initialTab: Tab = .templates, guidanceProposal: GuidanceProposal? = nil) {
+        _selectedTab = State(initialValue: initialTab)
+        self.guidanceProposal = guidanceProposal
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("训练管理", selection: $selectedTab) {
-                    ForEach(Tab.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
+                if guidanceProposal == nil {
+                    Picker("训练管理", selection: $selectedTab) {
+                        ForEach(Tab.allCases, id: \.self) { tab in
+                            Text(tab.rawValue).tag(tab)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .padding()
                 }
-                .pickerStyle(.segmented)
-                .padding()
 
                 Group {
                     switch selectedTab {
@@ -47,7 +56,7 @@ struct TrainingManagementView: View {
                 }
             }
             .background(Theme.Colors.background)
-            .navigationTitle("训练管理")
+            .navigationTitle(guidanceProposal == nil ? "训练管理" : "确认偏好建议")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -61,6 +70,12 @@ struct TrainingManagementView: View {
                         }
                         .foregroundColor(Theme.Colors.accent)
                     }
+                }
+            }
+            .sheet(isPresented: $showGoalSetup) {
+                TrainingGoalSetupView(plan: activePlan) {
+                    preferences = preferencesStore.load()
+                    loadPlan()
                 }
             }
             .sheet(item: $editorTemplate) { template in
@@ -93,6 +108,7 @@ struct TrainingManagementView: View {
         .onAppear {
             templateViewModel.loadTemplates()
             preferences = preferencesStore.load()
+            guidanceApplied = guidanceProposal?.isAlreadyApplied(to: preferences) ?? false
             loadPlan()
         }
     }
@@ -114,7 +130,7 @@ struct TrainingManagementView: View {
                         editorTemplate = WorkoutTemplate(name: "")
                     }
                     .font(Theme.Fonts.headline)
-                    .foregroundColor(.white)
+                    .foregroundColor(Theme.Colors.onAccent)
                     .padding(.horizontal, Theme.Spacing.xl)
                     .padding(.vertical, Theme.Spacing.md)
                     .background(Theme.Colors.accent)
@@ -149,7 +165,17 @@ struct TrainingManagementView: View {
     private var planTab: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                if let activePlan {
+                if let guidanceProposal {
+                    GuidanceProposalPanel(proposal: guidanceProposal, applied: guidanceApplied) {
+                        do {
+                            try GuidancePreferenceApplier.apply(guidanceProposal, to: preferencesStore)
+                            preferences = preferencesStore.load()
+                            guidanceApplied = true
+                        } catch {
+                            generationError = error.localizedDescription
+                        }
+                    }
+                } else if let activePlan {
                     planSummaryCard(activePlan)
                     if let weeklyPlan {
                         weekPoolCard(weeklyPlan)
@@ -177,15 +203,15 @@ struct TrainingManagementView: View {
             Text("还没有训练计划")
                 .font(Theme.Fonts.headline)
                 .foregroundColor(Theme.Colors.textPrimary)
-            Text("使用计划偏好生成 4 周周训练池。你可以先编辑偏好，控制周结构、动作锁定和轮换强度。")
+            Text("设置目标、频率和器械后，可以预览四周安排。确认后开始执行。")
                 .font(Theme.Fonts.body)
                 .foregroundColor(Theme.Colors.textMuted)
             Button {
-                generatePlan(preferences)
+                showGoalSetup = true
             } label: {
-                Label("按计划偏好生成4周计划", systemImage: "sparkles")
+                Label("设定训练目标", systemImage: "sparkles")
                     .font(Theme.Fonts.body)
-                    .foregroundColor(.white)
+                    .foregroundColor(Theme.Colors.onAccent)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(Theme.Colors.accent)
@@ -194,7 +220,7 @@ struct TrainingManagementView: View {
             Button {
                 selectedTab = .preferences
             } label: {
-                Label("编辑计划偏好", systemImage: "slider.horizontal.3")
+                Label("先调整偏好", systemImage: "slider.horizontal.3")
                     .font(Theme.Fonts.body)
                     .foregroundColor(Theme.Colors.accent)
                     .frame(maxWidth: .infinity)
@@ -212,11 +238,11 @@ struct TrainingManagementView: View {
     private var planActions: some View {
         VStack(spacing: Theme.Spacing.sm) {
             Button {
-                generatePlan(preferences)
+                showGoalSetup = true
             } label: {
-                Label("按计划偏好重新生成", systemImage: "arrow.clockwise")
+                Label("修改目标或安排", systemImage: "arrow.clockwise")
                     .font(Theme.Fonts.body)
-                    .foregroundColor(.white)
+                    .foregroundColor(Theme.Colors.onAccent)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(Theme.Colors.accent)
@@ -267,6 +293,10 @@ struct TrainingManagementView: View {
                 .font(Theme.Fonts.caption)
                 .foregroundColor(Theme.Colors.textMuted)
                 .lineSpacing(3)
+            Text("周训练池可按推荐顺序完成，也可以本周任意选择；计划会参考覆盖评分补弱项，动作参数训练中仍可手动调整。")
+                .font(Theme.Fonts.caption)
+                .foregroundColor(Theme.Colors.textSecondary)
+                .lineSpacing(3)
         }
         .padding()
         .background(Theme.Colors.surface)
@@ -279,6 +309,9 @@ struct TrainingManagementView: View {
             Text("本周任务池")
                 .font(Theme.Fonts.headline)
                 .foregroundColor(Theme.Colors.textPrimary)
+            Text("不是固定日期模板。本周完成这些任务即可，错过一天不需要重新排期。")
+                .font(Theme.Fonts.caption)
+                .foregroundColor(Theme.Colors.textMuted)
             ForEach(weeklyPlan.sessions) { session in
                 VStack(alignment: .leading, spacing: 4) {
                     Text("第 \(session.sequenceIndex ?? 1) 练 · \(session.title)")
@@ -333,23 +366,6 @@ struct TrainingManagementView: View {
         preferences = newPreferences
         preferencesStore.save(newPreferences)
         showSavedMessage = true
-    }
-
-    private func generatePlan(_ newPreferences: TrainingPlanPreferences) {
-        preferences = newPreferences
-        preferencesStore.save(newPreferences)
-        planGenerationService.generate(preferences: newPreferences) { result in
-            DispatchQueue.main.async {
-                switch result {
-                case .success(let plan):
-                    activePlan = plan
-                    weeklyPlan = weeklyPlanResolver.resolve(plan: plan)
-                    selectedTab = .plan
-                case .failure(let error):
-                    generationError = error.localizedDescription
-                }
-            }
-        }
     }
 
     private func clearPlan() {

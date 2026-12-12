@@ -1,5 +1,5 @@
 import XCTest
-@testable import FitRock
+@testable import RockFit
 
 final class ExerciseHistoryTests: XCTestCase {
     func testAggregatesHistoryByExerciseId() {
@@ -55,5 +55,16 @@ final class ExerciseHistoryTests: XCTestCase {
 
         XCTAssertEqual(summary.workoutCount, 0)
         XCTAssertTrue(summary.relatedMuscles.contains(.biceps))
+    }
+
+    func testDurationHistoryExercisesResolveToDurationUnit() {
+        XCTAssertEqual(
+            ExerciseUnitResolver.unit(forRecordExerciseId: "json:treadmill_run", exerciseName: "跑步机跑步", bodyPart: .legs),
+            .duration
+        )
+        XCTAssertEqual(
+            ExerciseUnitResolver.unit(forRecordExerciseId: "plank", exerciseName: "平板支撑", bodyPart: .core),
+            .duration
+        )
     }
 }

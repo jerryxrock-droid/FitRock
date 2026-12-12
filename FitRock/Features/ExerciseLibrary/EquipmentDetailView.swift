@@ -141,7 +141,7 @@ struct EquipmentDetailView: View {
                 HStack(alignment: .top, spacing: Theme.Spacing.sm) {
                     Text("\(index + 1)")
                         .font(Theme.Fonts.caption)
-                        .foregroundColor(.white)
+                        .foregroundColor(Theme.Colors.onAccent)
                         .frame(width: 22, height: 22)
                         .background(Theme.Colors.accent)
                         .clipShape(Circle())

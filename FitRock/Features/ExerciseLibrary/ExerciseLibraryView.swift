@@ -8,6 +8,7 @@ enum LibraryMode: String, CaseIterable {
 struct ExerciseLibraryView: View {
     @StateObject private var viewModel = ExerciseLibraryViewModel()
     @State private var libraryMode: LibraryMode = .muscle
+    @State private var showMuscleMap = false
 
     var body: some View {
         NavigationStack {
@@ -25,7 +26,42 @@ struct ExerciseLibraryView: View {
                 }
             }
             .navigationTitle("动作库")
-            .searchable(text: $viewModel.searchText, prompt: "搜索动作名称")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("人体图筛选") { showMuscleMap = true }
+                        .font(.subheadline)
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    NavigationLink {
+                        GuidanceView()
+                    } label: {
+                        Image(systemName: "book.closed")
+                    }
+                    .accessibilityLabel("训练指导")
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $viewModel.searchText, prompt: libraryMode == .muscle ? "搜索动作名称" : "搜索器械名称")
+            .sheet(isPresented: $showMuscleMap) {
+                NavigationStack {
+                    ScrollView {
+                        MuscleMapSectionView(selectedBodyPart: $viewModel.selectedBodyPart, selectedMuscle: $viewModel.selectedMuscle)
+                            .padding()
+                    }
+                    .background(Theme.Colors.background)
+                    .navigationTitle("选择肌群")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("查看动作") {
+                                if libraryMode == .equipment { viewModel.searchText = "" }
+                                libraryMode = .muscle
+                                showMuscleMap = false
+                            }
+                        }
+                    }
+                }
+            }
         }
         .onAppear {
             viewModel.loadExercises()
@@ -50,10 +86,6 @@ struct ExerciseLibraryView: View {
 
     private var muscleModeContent: some View {
         VStack(spacing: 0) {
-            MuscleMapSectionView(selectedBodyPart: $viewModel.selectedBodyPart, selectedMuscle: $viewModel.selectedMuscle)
-                .padding(.horizontal)
-                .padding(.top, Theme.Spacing.sm)
-
             bodyPartFilter
                 .padding(.horizontal)
                 .padding(.top, Theme.Spacing.xs)
@@ -85,20 +117,25 @@ struct ExerciseLibraryView: View {
                 .padding()
                 Spacer()
             } else if viewModel.filteredCatalogItems.isEmpty {
-                Spacer()
-                VStack(spacing: Theme.Spacing.sm) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.largeTitle)
-                        .foregroundColor(Theme.Colors.textMuted)
-                    Text("没有找到匹配的动作")
-                        .font(Theme.Fonts.body)
-                        .foregroundColor(Theme.Colors.textMuted)
+                emptyResults("没有找到匹配的动作") {
+                    viewModel.searchText = ""
+                    viewModel.clearMuscleFilters()
                 }
-                Spacer()
             } else {
                 exerciseList
             }
         }
+    }
+
+    private func emptyResults(_ title: String, actionTitle: String = "清除搜索与筛选",
+                              action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Label(title, systemImage: "magnifyingglass")
+                .foregroundColor(Theme.Colors.textSecondary)
+            Button(actionTitle, action: action)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var exerciseList: some View {
@@ -255,15 +292,8 @@ struct ExerciseLibraryView: View {
     private var equipmentModeContent: some View {
         let filtered = viewModel.filteredEquipments
         if filtered.isEmpty {
-            VStack(spacing: Theme.Spacing.sm) {
-                Spacer()
-                Image(systemName: "magnifyingglass")
-                    .font(.largeTitle)
-                    .foregroundColor(Theme.Colors.textMuted)
-                Text("没有找到匹配的器械")
-                    .font(Theme.Fonts.body)
-                    .foregroundColor(Theme.Colors.textMuted)
-                Spacer()
+            emptyResults("没有找到匹配的器械", actionTitle: "清除搜索") {
+                viewModel.searchText = ""
             }
         } else {
             ScrollView {

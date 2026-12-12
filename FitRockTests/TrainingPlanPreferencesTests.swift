@@ -1,5 +1,5 @@
 import XCTest
-@testable import FitRock
+@testable import RockFit
 
 final class TrainingPlanPreferencesTests: XCTestCase {
     func testDefaultPreferencesUseHypertrophyAndNoEquipmentPreference() {
@@ -97,5 +97,110 @@ final class TrainingPlanPreferencesTests: XCTestCase {
         store.save(preferences)
 
         XCTAssertEqual(store.load(), preferences)
+    }
+
+    func testSmartDefaultsUseBeginnerPlanWhenNoHistory() {
+        let resolved = TrainingPlanPreferenceDefaultsResolver().resolve(
+            savedPreferences: .default,
+            workouts: [],
+            heatmapSummary: emptyHeatmap()
+        )
+
+        XCTAssertEqual(resolved.goal, TrainingPlanGoal.hypertrophy)
+        XCTAssertEqual(resolved.preferredDaysPerWeek, 3)
+        XCTAssertEqual(resolved.maxSessionMinutes, 45)
+        XCTAssertEqual(resolved.splitStyle, TrainingPlanSplitStyle.fullBody)
+        XCTAssertEqual(resolved.equipmentPreference, TrainingEquipmentPreference.noPreference)
+        XCTAssertEqual(resolved.rotationLevel, TrainingPlanRotationLevel.moderate)
+        XCTAssertTrue(resolved.enableWeakPointBoost)
+    }
+
+    func testSmartDefaultsInferFrequencyAndSessionLengthFromHistory() {
+        let calendar = Calendar(identifier: .gregorian)
+        let referenceDate = Date(timeIntervalSince1970: 1_700_000_000)
+        let workouts = (0..<16).map { index in
+            completedWorkout(
+                exerciseName: "杠铃卧推",
+                start: calendar.date(byAdding: .day, value: -index, to: referenceDate)!,
+                minutes: 62
+            )
+        }
+
+        let resolved = TrainingPlanPreferenceDefaultsResolver().resolve(
+            savedPreferences: .default,
+            workouts: workouts,
+            heatmapSummary: emptyHeatmap(),
+            referenceDate: referenceDate,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(resolved.preferredDaysPerWeek, 4)
+        XCTAssertEqual(resolved.maxSessionMinutes, 60)
+        XCTAssertEqual(resolved.splitStyle, TrainingPlanSplitStyle.upperLower)
+        XCTAssertEqual(resolved.equipmentPreference, TrainingEquipmentPreference.freeWeight)
+    }
+
+    func testSmartDefaultsKeepExplicitSavedPreferences() {
+        let saved = TrainingPlanPreferences(
+            goal: .fatLoss,
+            preferredDaysPerWeek: 5,
+            maxSessionMinutes: 30,
+            equipmentPreference: .machine,
+            splitStyle: .ppl,
+            rotationLevel: .stable,
+            enableWeakPointBoost: false
+        )
+
+        let resolved = TrainingPlanPreferenceDefaultsResolver().resolve(
+            savedPreferences: saved,
+            workouts: [],
+            heatmapSummary: emptyHeatmap(missing: [.hamstring])
+        )
+
+        XCTAssertEqual(resolved.preferredDaysPerWeek, 5)
+        XCTAssertEqual(resolved.maxSessionMinutes, 30)
+        XCTAssertEqual(resolved.equipmentPreference, TrainingEquipmentPreference.machine)
+        XCTAssertEqual(resolved.splitStyle, TrainingPlanSplitStyle.ppl)
+        XCTAssertEqual(resolved.rotationLevel, TrainingPlanRotationLevel.stable)
+        XCTAssertFalse(resolved.enableWeakPointBoost)
+    }
+
+    func testSmartDefaultsInferMachinePreferenceFromJsonHistory() {
+        let resolved = TrainingPlanPreferenceDefaultsResolver().resolve(
+            savedPreferences: .default,
+            workouts: [
+                completedWorkout(exerciseId: "json:treadmill_run", exerciseName: "跑步机跑步"),
+                completedWorkout(exerciseId: "json:elliptical_ex", exerciseName: "椭圆机有氧"),
+                completedWorkout(exerciseId: "json:seated_row", exerciseName: "坐姿划船")
+            ],
+            heatmapSummary: emptyHeatmap()
+        )
+
+        XCTAssertEqual(resolved.equipmentPreference, TrainingEquipmentPreference.machine)
+    }
+
+    private func emptyHeatmap(missing: [Muscle] = []) -> MuscleHeatmapSummary {
+        MuscleHeatmapSummary(intensities: [], overloaded: [], missing: missing, rawVolumes: [:])
+    }
+
+    private func completedWorkout(
+        exerciseId: String = "bench",
+        exerciseName: String,
+        start: Date = Date(),
+        minutes: Int = 45
+    ) -> Workout {
+        Workout(
+            startTime: start,
+            endTime: start.addingTimeInterval(TimeInterval(minutes * 60)),
+            exercises: [
+                WorkoutExercise(
+                    exerciseId: exerciseId,
+                    exerciseName: exerciseName,
+                    bodyPart: .chest,
+                    sets: [ExerciseSet(setNumber: 1, weight: 60, reps: 8)]
+                )
+            ],
+            isCompleted: true
+        )
     }
 }

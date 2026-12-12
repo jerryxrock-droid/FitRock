@@ -2,8 +2,9 @@ import SwiftUI
 
 enum Theme {
     enum Colors {
-        static let accent = Color(hex: "FF5722")
-        static let accentLight = Color(hex: "FF8A65")
+        static let accent = Color(hex: "BDF451")
+        static let onAccent = Color(hex: "14190C")
+        static let accentLight = Color(hex: "D6F9A0")
         static let background = Color(hex: "121212")
         static let surface = Color(hex: "1E1E1E")
         static let surface2 = Color(hex: "242424")

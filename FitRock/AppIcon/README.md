@@ -1,14 +1,14 @@
-# FitRock App Icon 资源
+# RockFit App Icon 资源
 
 ## 文件说明
 
-- `FitRock_Icon.svg` - 向量源文件，可在浏览器打开预览
+- `RockFit_Icon.svg` - 向量源文件，可在浏览器打开预览
 - `FitRock_Icon.pdf` - 可导入 Xcode 的 PDF 版本
 
 ## 生成步骤
 
 ### 方法1: 使用 Safari 截图
-1. 用 Safari 打开 `FitRock_Icon.svg`
+1. 用 Safari 打开 `RockFit_Icon.svg`
 2. 截图并保存为 PNG
 
 ### 方法2: 使用 macOS 预览

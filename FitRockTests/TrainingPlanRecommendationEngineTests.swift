@@ -1,13 +1,21 @@
 import XCTest
-@testable import FitRock
+@testable import RockFit
 
 final class TrainingPlanRecommendationEngineTests: XCTestCase {
-    func testGeneratesFourWeekHypertrophyPlanWithoutHealthKit() {
+    func testPlankDurationIsNotCardioDuration() {
+        let builder = TrainingPlanPrescriptionBuilder()
+        for week in 0..<4 {
+            let plank = builder.prescriptions(for: ["平板支撑"], targetBodyParts: [.core], weekIndex: week, workouts: [], catalogItems: [])[0]
+            let run = builder.prescriptions(for: ["跑步机跑步"], targetBodyParts: [.cardio], weekIndex: week, workouts: [], catalogItems: [])[0]
+            XCTAssertLessThanOrEqual(plank.targetDurationMinutes ?? 100, 1)
+            XCTAssertGreaterThan(run.targetDurationMinutes ?? 0, 1)
+        }
+    }
+    func testGeneratesFourWeekHypertrophyPlanFromLocalRecords() {
         let plan = TrainingPlanRecommendationEngine().recommend(
             workouts: [],
             heatmapSummary: emptyHeatmap(),
             preferences: TrainingPlanPreferences(goal: .hypertrophy, preferredDaysPerWeek: 4, maxSessionMinutes: 60, avoidedBodyParts: []),
-            healthSnapshot: nil,
             startDate: Date(timeIntervalSince1970: 1_700_000_000),
             calendar: Calendar(identifier: .gregorian)
         )
@@ -17,7 +25,7 @@ final class TrainingPlanRecommendationEngineTests: XCTestCase {
         XCTAssertEqual(plan.weeks.first?.days.count, 4)
         XCTAssertFalse(plan.weeks.flatMap(\.days).contains { $0.status == .rest })
         XCTAssertEqual(plan.goal, .hypertrophy)
-        XCTAssertTrue(plan.recommendationReason.contains("健康数据未接入"))
+        XCTAssertTrue(plan.recommendationReason.contains("基于本地训练记录"))
     }
 
     func testPplAndFullBodyProduceDifferentStructures() {
@@ -37,19 +45,6 @@ final class TrainingPlanRecommendationEngineTests: XCTestCase {
         )
 
         XCTAssertNotEqual(ppl.weeks.first?.days.first?.title, fullBody.weeks.first?.days.first?.title)
-    }
-
-    func testHealthSnapshotIsStoredWhenProvided() {
-        let snapshot = HealthMetricsSnapshot(bodyMassKg: 72, averageHeartRate: 80, restingHeartRate: 60, activeEnergyKcal30d: 12000, capturedAt: Date())
-
-        let plan = TrainingPlanRecommendationEngine().recommend(
-            workouts: [],
-            heatmapSummary: emptyHeatmap(),
-            healthSnapshot: snapshot
-        )
-
-        XCTAssertEqual(plan.healthSnapshot?.bodyMassKg, 72)
-        XCTAssertTrue(plan.recommendationReason.contains("活动能量"))
     }
 
     func testConfiguredTrainingDaysPerWeekAreRespected() {
@@ -338,6 +333,71 @@ final class TrainingPlanRecommendationEngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(variedUniqueCount, stableUniqueCount)
     }
 
+    func testGeneratedPlanIncludesEditableExercisePrescriptions() {
+        let historicalWorkout = Workout(
+            startTime: Date(timeIntervalSince1970: 1_700_000_000),
+            exercises: [
+                WorkoutExercise(
+                    exerciseId: "bench",
+                    exerciseName: "杠铃卧推",
+                    bodyPart: .chest,
+                    sets: [
+                        ExerciseSet(setNumber: 1, weight: 60, reps: 8, isCompleted: true)
+                    ]
+                )
+            ],
+            isCompleted: true
+        )
+        let plan = TrainingPlanRecommendationEngine().recommend(
+            workouts: [historicalWorkout],
+            heatmapSummary: emptyHeatmap(),
+            preferences: TrainingPlanPreferences(
+                goal: .hypertrophy,
+                preferredDaysPerWeek: 1,
+                maxSessionMinutes: 45,
+                splitStyle: .custom,
+                customSessionTemplates: [TrainingPlanSessionTemplate(title: "胸部", bodyParts: [.chest])],
+                lockedExerciseNames: ["杠铃卧推"]
+            ),
+            catalogItems: [
+                catalogItem(id: "db:bench", source: .db, name: "杠铃卧推", bodyPart: .chest)
+            ],
+            startDate: Date(timeIntervalSince1970: 1_700_010_000)
+        )
+
+        let firstDay = plan.weeks[0].days[0]
+        XCTAssertEqual(firstDay.exercisePrescriptions.map(\.exerciseName), firstDay.suggestedExerciseNames)
+        XCTAssertEqual(firstDay.exercisePrescriptions.first?.setCount, 3)
+        XCTAssertEqual(firstDay.exercisePrescriptions.first?.targetRepsMax, 10)
+        XCTAssertEqual(firstDay.exercisePrescriptions.first?.targetWeight, 55)
+        XCTAssertEqual(firstDay.exercisePrescriptions.first?.unit, .weight)
+    }
+
+    func testGeneratedPlanUsesMinutesForDurationPrescriptions() {
+        let plan = TrainingPlanRecommendationEngine().recommend(
+            workouts: [],
+            heatmapSummary: emptyHeatmap(),
+            preferences: TrainingPlanPreferences(
+                goal: .fatLoss,
+                preferredDaysPerWeek: 1,
+                maxSessionMinutes: 30,
+                splitStyle: .custom,
+                customSessionTemplates: [TrainingPlanSessionTemplate(title: "有氧", bodyParts: [.cardio])],
+                lockedExerciseNames: ["跑步机跑步"]
+            ),
+            catalogItems: [
+                catalogItem(id: "json:treadmill_run", source: .json, name: "跑步机跑步", bodyPart: .cardio, unit: .duration)
+            ],
+            startDate: Date(timeIntervalSince1970: 1_700_010_000)
+        )
+
+        let prescription = plan.weeks[0].days[0].exercisePrescriptions.first
+        XCTAssertEqual(prescription?.unit, .duration)
+        XCTAssertEqual(prescription?.setCount, 1)
+        XCTAssertEqual(prescription?.targetDurationMinutes, 15)
+        XCTAssertNil(prescription?.targetRepsMax)
+    }
+
     private func emptyHeatmap() -> MuscleHeatmapSummary {
         MuscleHeatmapSummary(intensities: [], overloaded: [], missing: [.quadriceps], rawVolumes: [:])
     }
@@ -347,7 +407,8 @@ final class TrainingPlanRecommendationEngineTests: XCTestCase {
         source: ExerciseCatalogSource,
         name: String,
         bodyPart: BodyPart,
-        equipmentId: String? = nil
+        equipmentId: String? = nil,
+        unit: ExerciseUnit = .weight
     ) -> ExerciseCatalogItem {
         ExerciseCatalogItem(
             catalogId: id,
@@ -357,7 +418,7 @@ final class TrainingPlanRecommendationEngineTests: XCTestCase {
             nameZh: name,
             nameEn: nil,
             bodyPart: bodyPart,
-            unit: .weight,
+            unit: unit,
             equipmentId: equipmentId,
             equipmentNameZh: nil,
             equipmentNameEn: nil,

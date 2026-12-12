@@ -1,5 +1,5 @@
 import XCTest
-@testable import FitRock
+@testable import RockFit
 
 final class PRServiceTests: XCTestCase {
     private var temporaryDirectory: URL!
@@ -47,6 +47,55 @@ final class PRServiceTests: XCTestCase {
 
         XCTAssertEqual(events.first?.prType, .duration)
         XCTAssertEqual(events.first?.newValue, 180)
+    }
+
+    func testJsonDurationExerciseCreatesDurationPR() throws {
+        let db = makeDatabase()
+        try db.connect()
+        let service = PRService(personalRecordRepository: db, exerciseRepository: db, workoutRepository: db)
+        let workout = Workout(
+            startTime: Date(),
+            endTime: Date(),
+            exercises: [
+                WorkoutExercise(
+                    exerciseId: "json:treadmill_run",
+                    exerciseName: "跑步机跑步",
+                    bodyPart: .legs,
+                    sets: [
+                        ExerciseSet(setNumber: 1, weight: 20.5, reps: 0, isCompleted: true)
+                    ]
+                )
+            ],
+            isCompleted: true
+        )
+
+        let events = try service.evaluateAndSave(workout: workout)
+        let records = try db.getPersonalRecords(for: "json:treadmill_run")
+
+        XCTAssertTrue(events.contains { $0.prType == .duration && $0.newValue == 20.5 })
+        XCTAssertFalse(records.contains { $0.prType == .maxWeight })
+    }
+
+    func testDurationRecordFormatsMinutes() {
+        let record = PersonalRecord(
+            id: 1,
+            exerciseId: "json:treadmill_run",
+            exerciseName: "跑步机跑步",
+            bodyPart: .legs,
+            prType: .duration,
+            value: 20.5,
+            weight: 20.5,
+            reps: nil,
+            volume: nil,
+            workoutId: nil,
+            workoutExerciseId: nil,
+            setId: nil,
+            achievedAt: Date(),
+            createdAt: Date(),
+            updatedAt: Date()
+        )
+
+        XCTAssertEqual(record.formattedValue, "20.5 分钟")
     }
 
     func testRebuildAllPersonalRecordsAfterWorkoutDeletion() throws {

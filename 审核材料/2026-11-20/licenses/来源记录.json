@@ -1,0 +1,22 @@
+[
+  {
+    "component": "MuscleMap",
+    "repository": "https://github.com/melihcolpan/MuscleMap",
+    "retrieved_on": "2026-11-20",
+    "source_ref": "main",
+    "license_url": "https://raw.githubusercontent.com/melihcolpan/MuscleMap/main/LICENSE",
+    "sha256": "b008022459fbfd5fb6366cc64821c0083b792b15c80d061d51ceda1a45a8d296",
+    "status": "downloaded",
+    "scope_note": "Current main snapshot; not proof of locally copied revision."
+  },
+  {
+    "component": "SQLite.swift",
+    "repository": "https://github.com/stephencelis/SQLite.swift",
+    "retrieved_on": "2026-11-20",
+    "source_ref": "964c300fb0736699ce945c9edb56ecd62eba27a3",
+    "license_url": "https://raw.githubusercontent.com/stephencelis/SQLite.swift/964c300fb0736699ce945c9edb56ecd62eba27a3/LICENSE.txt",
+    "sha256": "54309d83b514af75deacb70285d5debe8c74ddfd7ca2d1990ae14a0255aceeba",
+    "status": "downloaded",
+    "scope_note": "License at the revision locked by current Package.resolved."
+  }
+]

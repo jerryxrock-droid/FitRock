@@ -13,24 +13,59 @@ final class UserDefaultsTrainingPlanRepository: TrainingPlanRepository {
 
     private let defaults: UserDefaults
     private let key = "fitrock.activeTrainingPlan"
+    private let historyKey = "fitrock.trainingPlanHistory"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        // v2026-11-30: discard removed HealthKit fields from existing plans.
+        _ = try? getActivePlan()
+        _ = try? getArchivedPlans()
     }
 
     func getActivePlan() throws -> TrainingPlan? {
         guard let data = defaults.data(forKey: key) else { return nil }
-        return try JSONDecoder().decode(TrainingPlan.self, from: data)
+        var plan = try JSONDecoder().decode(TrainingPlan.self, from: data)
+        plan.recommendationReason = removeLegacyHealthReason(plan.recommendationReason)
+        defaults.set(try JSONEncoder().encode(plan), forKey: key)
+        _ = try getArchivedPlans()
+        return plan
     }
 
     func savePlan(_ plan: TrainingPlan) throws {
         let data = try JSONEncoder().encode(plan)
+        if let previous = try getActivePlan(), previous.id != plan.id {
+            try archive(previous)
+        }
         defaults.set(data, forKey: key)
     }
 
+    func getArchivedPlans() throws -> [TrainingPlan] {
+        guard let data = defaults.data(forKey: historyKey) else { return [] }
+        var plans = try JSONDecoder().decode([TrainingPlan].self, from: data)
+        for index in plans.indices {
+            plans[index].recommendationReason = removeLegacyHealthReason(plans[index].recommendationReason)
+        }
+        defaults.set(try JSONEncoder().encode(plans), forKey: historyKey)
+        return plans
+    }
+
+    private func removeLegacyHealthReason(_ reason: String) -> String {
+        reason.replacingOccurrences(of: "已参考近30天活动能量 [^。]*。", with: "", options: .regularExpression)
+    }
+
+    private func archive(_ plan: TrainingPlan) throws {
+        var history = try getArchivedPlans()
+        history.removeAll { $0.id == plan.id }
+        history.append(plan)
+        defaults.set(try JSONEncoder().encode(history), forKey: historyKey)
+    }
+
     func clearActivePlan() throws {
+        if let previous = try getActivePlan() { try archive(previous) }
         defaults.removeObject(forKey: key)
     }
+
+    func deleteArchivedPlans() { defaults.removeObject(forKey: historyKey) }
 
     func updateDayStatus(planId: String, dayId: String, status: TrainingPlanDayStatus, matchedWorkoutId: String?) throws {
         guard var plan = try getActivePlan(), plan.id == planId else { return }

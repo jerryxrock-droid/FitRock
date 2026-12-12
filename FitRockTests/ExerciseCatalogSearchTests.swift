@@ -1,5 +1,5 @@
 import XCTest
-@testable import FitRock
+@testable import RockFit
 
 final class ExerciseCatalogSearchTests: XCTestCase {
     func testDbUserAndJsonItemsCanEnterSelectableList() {

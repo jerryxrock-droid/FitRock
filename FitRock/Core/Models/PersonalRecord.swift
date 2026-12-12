@@ -24,13 +24,10 @@ struct PersonalRecord: Identifiable, Codable {
         case .exerciseVolume:
             return String(format: "%.0f kg", value)
         case .duration:
-            let totalSeconds = Int(value)
-            let minutes = totalSeconds / 60
-            let seconds = totalSeconds % 60
-            if minutes > 0 {
-                return "\(minutes)分\(seconds)秒"
+            if value.truncatingRemainder(dividingBy: 1) == 0 {
+                return String(format: "%.0f 分钟", value)
             }
-            return "\(seconds)秒"
+            return String(format: "%.1f 分钟", value)
         }
     }
 

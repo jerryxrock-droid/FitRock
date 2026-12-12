@@ -1,12 +1,54 @@
 import SwiftUI
 
 @main
-struct FitRockApp: App {
+struct RockFitApp: App {
     @StateObject private var appState = AppState()
 
     init() {
         configureAppearance()
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--ui-testing"), arguments.contains("--reset-ui-data") {
+            UserDefaults.standard.removeObject(forKey: "fitrock.activeTrainingPlan")
+            UserDefaults.standard.removeObject(forKey: "fitrock.trainingPlanHistory")
+            UserDefaults.standard.removeObject(forKey: "fitrock.trainingPlanPreferences")
+            try? FileManager.default.removeItem(at: TrainingJourneyStore.localURL)
+        }
+        if arguments.contains("--ui-testing"), arguments.contains("--reset-guidance-data") {
+            try? FileManager.default.removeItem(at: FileGuidancePersistence.local.url)
+            UserDefaults.standard.removeObject(forKey: "fitrock.trainingPlanPreferences")
+        }
+        if arguments.contains("--ui-testing"), arguments.contains("--seed-completed-goal-stage") {
+            seedCompletedGoalStage()
+        }
+        #endif
     }
+
+    #if DEBUG
+    private func seedCompletedGoalStage() {
+        do {
+            try DatabaseManager.shared.connect()
+            let start = Calendar.current.date(byAdding: .day, value: -28, to: Date())!
+            let preferences = TrainingPlanPreferences(goal: .hypertrophy, preferredDaysPerWeek: 3,
+                maxSessionMinutes: 45, splitStyle: .fullBody, rotationLevel: .stable,
+                enableWeakPointBoost: false, experience: .starting, environment: .gym)
+            let catalog = try ExerciseCatalogService().loadCatalogItems()
+            let plan = TrainingPlanRecommendationEngine().recommend(workouts: [],
+                heatmapSummary: MuscleHeatmapCalculator().calculate(workouts: [], period: .month),
+                preferences: preferences, catalogItems: catalog, startDate: start)
+            try UserDefaultsTrainingPlanRepository.shared.savePlan(plan)
+            UserDefaultsTrainingPlanPreferencesStore.shared.save(preferences)
+            for day in plan.weeks.flatMap(\.days).prefix(9) {
+                let date = day.availableFrom ?? day.date
+                let workout = Workout(startTime: date, endTime: date.addingTimeInterval(1800),
+                    exercises: [WorkoutExercise(exerciseId: "test-stage", exerciseName: "阶段测试动作", bodyPart: .chest,
+                        sets: [ExerciseSet(setNumber: 1, weight: 10, reps: 10, isCompleted: true)])],
+                    isCompleted: true, trainingPlanId: plan.id, plannedDayId: day.id)
+                try DatabaseManager.shared.saveWorkout(workout)
+            }
+        } catch { assertionFailure("Goal UI fixture could not be created: \(error)") }
+    }
+    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -14,9 +56,6 @@ struct FitRockApp: App {
                 .environmentObject(appState)
                 .preferredColorScheme(.dark)
                 .onAppear {
-                    if ProcessInfo.processInfo.arguments.contains("--reset-ui-data") {
-                        UserDefaults.standard.removeObject(forKey: "fitrock.activeTrainingPlan")
-                    }
                     appState.prepareForLaunch()
                 }
                 .fullScreenCover(isPresented: $appState.showConsentGate) {
@@ -29,7 +68,7 @@ struct FitRockApp: App {
                 .fullScreenCover(isPresented: $appState.showOnboarding) {
                     OnboardingView(
                         onStartFirstWorkout: {
-                            appState.completeOnboarding(startFirstWorkout: true)
+                            appState.completeOnboarding(startFirstWorkout: false)
                         },
                         onFinish: {
                             appState.completeOnboarding(startFirstWorkout: false)
@@ -84,7 +123,8 @@ final class AppState: ObservableObject {
     @Published var unfinishedWorkout: Workout?
     @Published var showRecoveryAlert = false
     @Published var shouldResumeWorkout = false
-    @Published var selectedTab = 0
+    /// 默认进入目标与当前训练安排；自由训练始终可用。
+    @Published var selectedTab = 1
     @Published var workoutStartedExternally = false
     @Published var showOnboarding = false
     @Published var showConsentGate = false

@@ -1,5 +1,5 @@
 import XCTest
-@testable import FitRock
+@testable import RockFit
 
 final class ExerciseCatalogServiceTests: XCTestCase {
     func testBuildsStableIdsForDbUserAndJsonItems() throws {
@@ -58,6 +58,63 @@ final class ExerciseCatalogServiceTests: XCTestCase {
         let items = try ExerciseCatalogService(exerciseRepository: repository, localExerciseDataService: localData).loadCatalogItems()
 
         XCTAssertEqual(Set(items.map(\.catalogId)), ["db:row-db", "json:row-json"])
+    }
+
+    func testJsonCardioExercisesResolveToDurationUnit() throws {
+        let repository = MockCatalogExerciseRepository()
+        let localData = MockCatalogLocalData(exercises: [
+            ExerciseInfo(
+                id: "treadmill_run",
+                nameEn: "Treadmill Running",
+                nameZh: "跑步机跑步",
+                equipmentId: "treadmill",
+                equipmentType: "cardio",
+                primaryMuscles: ["quadriceps"],
+                primaryMusclesZh: ["股四头肌"],
+                secondaryMuscles: [],
+                secondaryMusclesZh: [],
+                images: [],
+                stepsZh: [],
+                commonMistakesZh: [],
+                difficulty: "beginner"
+            ),
+            ExerciseInfo(
+                id: "treadmill_walk",
+                nameEn: "Treadmill Walking",
+                nameZh: "跑步机爬坡走",
+                equipmentId: "treadmill",
+                equipmentType: "cardio",
+                primaryMuscles: ["glutes"],
+                primaryMusclesZh: ["臀大肌"],
+                secondaryMuscles: [],
+                secondaryMusclesZh: [],
+                images: [],
+                stepsZh: [],
+                commonMistakesZh: [],
+                difficulty: "beginner"
+            ),
+            ExerciseInfo(
+                id: "elliptical_ex",
+                nameEn: "Elliptical Trainer",
+                nameZh: "椭圆机有氧",
+                equipmentId: "elliptical",
+                equipmentType: "cardio",
+                primaryMuscles: ["quadriceps"],
+                primaryMusclesZh: ["股四头肌"],
+                secondaryMuscles: [],
+                secondaryMusclesZh: [],
+                images: [],
+                stepsZh: [],
+                commonMistakesZh: [],
+                difficulty: "beginner"
+            )
+        ])
+
+        let items = try ExerciseCatalogService(exerciseRepository: repository, localExerciseDataService: localData).loadCatalogItems()
+
+        XCTAssertEqual(items.first { $0.catalogId == "json:treadmill_run" }?.unit, .duration)
+        XCTAssertEqual(items.first { $0.catalogId == "json:treadmill_walk" }?.unit, .duration)
+        XCTAssertEqual(items.first { $0.catalogId == "json:elliptical_ex" }?.unit, .duration)
     }
 }
 

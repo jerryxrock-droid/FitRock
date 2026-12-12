@@ -36,7 +36,7 @@ struct SettingsView: View {
                     .listRowBackground(Theme.Colors.surface)
 
                     NavigationLink(destination: PrivacyAndHealthDataView()) {
-                        Label("隐私与健康数据", systemImage: "lock.shield")
+                        Label("隐私与数据", systemImage: "lock.shield")
                             .foregroundColor(Theme.Colors.textPrimary)
                     }
                     .listRowBackground(Theme.Colors.surface)
@@ -58,11 +58,22 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink(destination: TrainingStageHistoryView()) {
+                        Label("阶段历史与训练感受", systemImage: "flag.checkered")
+                            .foregroundColor(Theme.Colors.textPrimary)
+                    }
+                    .listRowBackground(Theme.Colors.surface)
+                    NavigationLink(destination: RockFitDifferenceView()) {
+                        Label("RockFit 肌衡的核心", systemImage: "scope")
+                            .foregroundColor(Theme.Colors.textPrimary)
+                    }
+                    .listRowBackground(Theme.Colors.surface)
+
                     HStack {
                         Text("版本")
                             .foregroundColor(Theme.Colors.textPrimary)
                         Spacer()
-                        Text("1.0.0")
+                        Text(appVersionText)
                             .foregroundColor(Theme.Colors.textMuted)
                     }
                     .listRowBackground(Theme.Colors.surface)
@@ -75,6 +86,48 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
         }
         .navigationTitle("设置")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var appVersionText: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "3"
+        return "\(version) (\(build))"
+    }
+}
+
+struct RockFitDifferenceView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                complianceCard(
+                    title: "目标驱动的训练阶段",
+                    icon: "scope",
+                    text: "选择目标、经验、时间和环境，确认本阶段安排；记录完成情况，再由你主动评估和确认下一阶段。"
+                )
+
+                complianceCard(
+                    title: "正背肌肉覆盖",
+                    icon: "figure.strengthtraining.traditional",
+                    text: "最近训练量会映射到正面和背面具体肌肉，用于发现偏重、遗漏以及训练后的覆盖变化。"
+                )
+
+                complianceCard(
+                    title: "本地优先",
+                    icon: "internaldrive",
+                    text: "不要求账号，不上传训练记录。重量、次数、时长、覆盖分析、模板、计划和 PR 默认保存在本机。"
+                )
+
+                complianceCard(
+                    title: "评估后再调整",
+                    icon: "arrow.right.circle",
+                    text: "执行分只描述已结束周的真实训练完成情况，不判断减脂或增肌效果。下一阶段先预览，确认后才更新当前计划。"
+                )
+            }
+            .padding()
+        }
+        .background(Theme.Colors.background)
+        .navigationTitle("RockFit 肌衡")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -109,7 +162,7 @@ struct PrivacyConsentView: View {
                         Text("隐私政策与训练免责声明")
                             .font(Theme.Fonts.title)
                             .foregroundColor(Theme.Colors.textPrimary)
-                        Text("请阅读并同意以下条款后继续使用 FitRock。此确认不等同于 Apple 健康授权，健康数据权限仍由 iOS 系统单独管理。")
+                        Text("请阅读并同意以下条款后继续使用 RockFit。")
                             .font(Theme.Fonts.body)
                             .foregroundColor(Theme.Colors.textMuted)
                             .lineSpacing(4)
@@ -119,14 +172,9 @@ struct PrivacyConsentView: View {
                     complianceCard(
                         title: "隐私政策摘要",
                         icon: "lock.shield",
-                        text: "FitRock 不需要账号。训练记录、模板、计划和个人纪录默认保存在本机。当前版本不接入第三方广告 SDK，不使用健康数据做广告、追踪、画像或出售。"
+                        text: "RockFit 不需要账号。训练记录、模板、计划和个人纪录默认保存在本机。当前版本不接入第三方广告 SDK，不使用健康数据做广告、追踪、画像或出售。"
                     )
 
-                    complianceCard(
-                        title: "Apple 健康数据",
-                        icon: "heart.text.square",
-                        text: "如果你之后主动授权，FitRock 只读取体重、心率、静息心率和活动能量，用于本机训练计划建议和统计参考。拒绝授权不影响记录训练。"
-                    )
 
                     complianceCard(
                         title: "训练免责声明摘要",
@@ -189,34 +237,29 @@ struct PrivacyAndHealthDataView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                Link("公开隐私政策", destination: URL(string: "https://jerryxrock-droid.github.io/FitRock/privacy.html")!)
+                Link("联系与技术支持", destination: URL(string: "https://jerryxrock-droid.github.io/FitRock/support.html")!)
+                complianceCard(title: "数据保留与删除", icon: "trash", text: "训练记录保留至你在日历页删除；模板可在训练管理中删除，停用计划会移除当前计划。卸载 App 可删除本机应用数据，系统备份中的数据需在 iOS 备份设置中管理。")
+                complianceCard(title: "目标与阶段资料", icon: "target", text: "目标与计划偏好、已结束计划保存在本机。手动评估快照、可选训练感受和手动体重记录单独保存在本机文件并排除系统备份，不上传服务器。可在阶段历史中删除评估、已结束计划、感受和手动体重记录，不删除真实训练或当前计划。")
+                complianceCard(title: "指导资料", icon: "book.closed", text: "可选的问卷档案、学习记录、收藏和训练反馈保存在本机文件中，并排除系统备份。可在指导页的我的训练档案中删除；删除不影响训练记录或已确认的计划偏好。阅读来源链接时会打开对应机构的网站。")
                 complianceCard(
                     title: "本地优先",
                     icon: "iphone",
-                    text: "FitRock 不需要账号。训练记录、模板、计划和个人纪录默认保存在本机 SQLite 数据库中。"
+                    text: "RockFit 不需要账号。训练记录、模板、计划和个人纪录保存在本机数据库、偏好设置或资料文件中。"
                 )
 
-                complianceCard(
-                    title: "健康数据用途",
-                    icon: "heart.text.square",
-                    text: "如果你授权 Apple 健康，FitRock 只读取体重、心率、静息心率和活动能量，用于生成更贴近当前状态的训练计划建议和统计参考。"
-                )
 
-                complianceCard(
-                    title: "可选授权",
-                    icon: "checkmark.shield",
-                    text: "拒绝健康数据授权不会影响记录训练、查看动作库、统计训练或手动管理计划。你可以在 iOS 设置中随时调整授权。"
-                )
 
                 complianceCard(
                     title: "不用于广告",
                     icon: "hand.raised",
-                    text: "FitRock 不使用健康数据做广告、追踪、画像或出售。当前版本不接入第三方广告 SDK。"
+                    text: "RockFit 不使用健康数据做广告、追踪、画像或出售。当前版本不接入第三方广告 SDK。"
                 )
             }
             .padding()
         }
         .background(Theme.Colors.background)
-        .navigationTitle("隐私与健康数据")
+        .navigationTitle("隐私与数据")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -228,7 +271,7 @@ struct TrainingDisclaimerView: View {
                 complianceCard(
                     title: "训练建议性质",
                     icon: "figure.strengthtraining.traditional",
-                    text: "FitRock 提供的训练计划、肌肉热力图和动作建议仅作为一般健身记录与训练参考，不构成医疗建议、诊断或治疗方案。"
+                    text: "RockFit 提供的训练计划、肌肉热力图和动作建议仅作为一般健身记录与训练参考，不构成医疗建议、诊断或治疗方案。"
                 )
 
                 complianceCard(
@@ -255,29 +298,37 @@ struct OpenSourceLicensesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                complianceCard(
-                    title: "SQLite.swift",
-                    icon: "externaldrive",
-                    text: "FitRock 使用 stephencelis/SQLite.swift 读写本机 SQLite 数据库。该依赖通过 Swift Package Manager 集成，遵循项目自身开源许可。"
-                )
-
-                complianceCard(
-                    title: "动作图片来源",
-                    icon: "photo.on.rectangle",
-                    text: "动作教学图片来自 yuhonas/free-exercise-db。该项目采用 Unlicense / public domain 授权，允许复制、修改、发布、商用和非商用分发。"
-                )
-
-                complianceCard(
-                    title: "本地打包",
-                    icon: "shippingbox",
-                    text: "动作图片和器械 JSON 数据随 App 本地打包，用于离线动作教学展示，不会从远程服务器加载用户训练数据。"
-                )
-            }
-            .padding()
+                license("MuscleMap", author: "Melih Colpan", file: "MuscleMap-LICENSE",
+                    description: "用于人体肌群选择和覆盖可视化。包含第三方人体矢量路径与渲染组件，保留原作者版权声明。")
+                license("SQLite.swift", author: "Stephen Celis", file: "SQLite.swift-LICENSE",
+                    description: "用于本机数据库访问，当前锁定版本为0.16.0。")
+                complianceCard(title: "本地动作教学", icon: "text.book.closed",
+                    text: "正式版本不打包历史公共动作照片。动作说明以本地结构化文字呈现。人体图仅为训练记录映射示意，不测量肌肉力量或恢复。")
+            }.padding()
         }
         .background(Theme.Colors.background)
-        .navigationTitle("开源与图片来源")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("开源与图片来源").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func license(_ title: String, author: String, file: String, description: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.headline)
+            Text("作者：\(author) · MIT License").font(.caption).foregroundColor(Theme.Colors.textSecondary)
+            Text(description).font(.subheadline)
+            NavigationLink("阅读完整许可") {
+                ScrollView {
+                    Text(licenseText(file)).font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled).padding()
+                }.navigationTitle(title)
+            }
+        }.padding().frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.Colors.surface).cornerRadius(Theme.CornerRadius.medium)
+    }
+
+    private func licenseText(_ file: String) -> String {
+        guard let url = Bundle.main.url(forResource: file, withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return "许可文件暂不可用，请联系技术支持。" }
+        return text
     }
 }
 

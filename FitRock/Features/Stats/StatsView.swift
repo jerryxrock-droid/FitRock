@@ -1,22 +1,47 @@
 import SwiftUI
 
 struct StatsView: View {
+    @State private var showHeatmapExample = false
     @StateObject private var viewModel = StatsViewModel()
+    @State private var stageToReview: TrainingPlan?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Spacing.md) {
+                    if let plan = viewModel.activeTrainingPlan {
+                        Button {
+                            stageToReview = plan
+                        } label: {
+                            stageEntryLabel("评估当前阶段")
+                        }
+                    }
                     overviewCards
+                    trainingCoverageSection
                     personalRecordsSection
                     muscleHeatmapSection
                     trainingPlanReviewSection
+                    NavigationLink {
+                        TrainingStageHistoryView()
+                    } label: {
+                        stageEntryLabel("查看历次评估")
+                    }
+                    NavigationLink { BodyMassHistoryView() } label: {
+                        Label("体重记录", systemImage: "scalemass")
+                            .frame(maxWidth: .infinity, alignment: .leading).padding()
+                            .background(Theme.Colors.surface).cornerRadius(Theme.CornerRadius.medium)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
             .background(Theme.Colors.background)
+            .sheet(isPresented: $showHeatmapExample) { CoverageExperienceView() }
             .navigationTitle("统计")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $stageToReview, onDismiss: { viewModel.loadStats(for: .all) }) { plan in
+                TrainingStageReviewView(plan: plan)
+            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     NavigationLink(destination: SettingsView()) {
@@ -30,6 +55,15 @@ struct StatsView: View {
         .onAppear {
             viewModel.loadStats(for: .all)
         }
+    }
+
+    private func stageEntryLabel(_ title: String) -> some View {
+        Label(title, systemImage: "flag.checkered")
+            .font(.headline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Theme.Colors.surface)
+            .cornerRadius(Theme.CornerRadius.medium)
     }
 
     private var overviewCards: some View {
@@ -108,6 +142,61 @@ struct StatsView: View {
         .cornerRadius(Theme.CornerRadius.medium)
     }
 
+    private var trainingCoverageSection: some View {
+        let coverage = viewModel.trainingCoverageScore
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("训练覆盖评分")
+                        .font(Theme.Fonts.headline)
+                        .foregroundColor(Theme.Colors.textPrimary)
+                    Text("按近 7 天完成的非热身组估算肌肉覆盖，不代表恢复程度或健康评估")
+                        .font(Theme.Fonts.caption)
+                        .foregroundColor(Theme.Colors.textMuted)
+                }
+                Spacer()
+                if let score = coverage.score {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(score)")
+                            .font(.system(size: 34, weight: .bold))
+                            .foregroundColor(Theme.Colors.accent)
+                        Text(coverage.levelTitle)
+                            .font(Theme.Fonts.caption)
+                            .foregroundColor(Theme.Colors.textMuted)
+                    }
+                }
+            }
+
+            if coverage.isAvailable {
+                Text(coverage.summaryText)
+                    .font(Theme.Fonts.body)
+                    .foregroundColor(Theme.Colors.textSecondary)
+                    .lineSpacing(3)
+
+                if !coverage.missingMuscles.isEmpty {
+                    Text("遗漏：" + coverage.missingMuscles.prefix(3).map(displayName).joined(separator: "、"))
+                        .font(Theme.Fonts.caption)
+                        .foregroundColor(Theme.Colors.textMuted)
+                }
+
+                Text(coverage.nextWorkoutSuggestion)
+                    .font(Theme.Fonts.caption)
+                    .foregroundColor(Theme.Colors.accent)
+                    .padding(.top, 2)
+            } else {
+                Text(coverage.summaryText)
+                    .font(Theme.Fonts.body)
+                    .foregroundColor(Theme.Colors.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Theme.Colors.surface)
+        .cornerRadius(Theme.CornerRadius.medium)
+        .accessibilityIdentifier("training-coverage-score")
+    }
+
     private var muscleHeatmapSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
@@ -126,13 +215,16 @@ struct StatsView: View {
                 .pickerStyle(.menu)
                 .tint(Theme.Colors.accent)
             }
+            Text("按训练量映射正面与背面具体肌肉，帮助发现近期偏重和遗漏。")
+                .font(Theme.Fonts.caption)
+                .foregroundColor(Theme.Colors.textMuted)
+                .lineSpacing(3)
 
             if viewModel.muscleHeatmapSummary.intensities.isEmpty {
-                Text(viewModel.workoutCount == 0 ? "完成第一次训练后生成肌肉热力图" : "暂无肌肉训练量数据")
+                Text(viewModel.workoutCount == 0 ? "完成第一次训练后生成正背肌肉热力图" : "暂无肌肉训练量数据")
                     .font(Theme.Fonts.body)
                     .foregroundColor(Theme.Colors.textMuted)
-                    .frame(height: 180)
-                    .frame(maxWidth: .infinity)
+                Button("查看肌肉热力图示例") { showHeatmapExample = true }
             } else {
                 heatmapBodyViews
 
@@ -207,20 +299,30 @@ struct StatsView: View {
                             .foregroundColor(Theme.Colors.accent)
                     }
 
+                    Text("阶段真实训练完成进度 · 不是阶段执行分")
+                        .font(.caption).foregroundColor(Theme.Colors.textSecondary)
                     ProgressView(value: viewModel.planCompletion.completionRate)
                         .tint(Theme.Colors.accent)
 
-                    planConfigurationSummary(plan)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Theme.Spacing.md) {
+                            ForEach(plan.weeks) { week in
+                                weeklyCompletionLabel(week)
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                            ForEach(plan.weeks) { week in
+                                weeklyCompletionLabel(week)
+                            }
+                        }
+                    }
 
-                    Text(plan.recommendationReason)
-                        .font(Theme.Fonts.caption)
-                        .foregroundColor(Theme.Colors.textMuted)
-                        .lineSpacing(3)
-
-                    planFocusSummary(plan)
-
-                    ForEach(plan.weeks) { week in
-                        planWeekView(week)
+                    DisclosureGroup("查看逐周明细") {
+                        planConfigurationSummary(plan)
+                        planFocusSummary(plan)
+                        ForEach(plan.weeks) { week in
+                            planWeekView(week)
+                        }
                     }
                 }
             } else {
@@ -238,7 +340,7 @@ struct StatsView: View {
             Image(systemName: "calendar.badge.plus")
                 .font(.title2)
                 .foregroundColor(Theme.Colors.textMuted)
-            Text(viewModel.workoutCount == 0 ? "可在训练页生成 4 周计划，让每天训练更明确" : "基于历史训练、肌肉热力图和可选健康数据复盘计划完成情况")
+                Text(viewModel.workoutCount == 0 ? "可在训练页生成 4 周周训练池，计划动作会带默认训练参数" : "基于历史训练、正背肌肉热力图和可选健康数据复盘计划完成情况")
                 .font(Theme.Fonts.body)
                 .foregroundColor(Theme.Colors.textMuted)
                 .multilineTextAlignment(.center)
@@ -284,6 +386,15 @@ struct StatsView: View {
         .background(Theme.Colors.surface2)
         .cornerRadius(Theme.CornerRadius.small)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func weeklyCompletionLabel(_ week: TrainingPlanWeek) -> some View {
+        let sessions = week.days.filter(\.isTrainingSession)
+        let completed = sessions.filter { $0.status == .completed }.count
+        return Text("第 \(week.weekIndex) 周 \(completed)/\(sessions.count)")
+            .font(.caption)
+            .foregroundColor(Theme.Colors.textSecondary)
+            .fixedSize(horizontal: true, vertical: false)
     }
 
     private func planWeekView(_ week: TrainingPlanWeek) -> some View {
@@ -425,4 +536,69 @@ struct StatsCard: View {
 
 #Preview {
     StatsView()
+}
+
+private struct CoverageExperienceView: View {
+    @Environment(\.dismiss) private var dismiss
+    private let summary = SamplePreviewData.muscleHeatmapSummary
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                    Text("只读功能体验 · 不写入训练记录")
+                        .font(Theme.Fonts.caption)
+                        .foregroundColor(Theme.Colors.textMuted)
+
+                    HStack(spacing: Theme.Spacing.md) {
+                        VStack {
+                            Text("正面")
+                                .font(Theme.Fonts.caption)
+                                .foregroundColor(Theme.Colors.textMuted)
+                            BodyView(gender: .male, side: .front)
+                                .heatmap(summary.intensities)
+                        }
+                        VStack {
+                            Text("背面")
+                                .font(Theme.Fonts.caption)
+                                .foregroundColor(Theme.Colors.textMuted)
+                            BodyView(gender: .male, side: .back)
+                                .heatmap(summary.intensities)
+                        }
+                    }
+                    .frame(height: 310)
+
+                    VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                        HStack {
+                            Text("示例覆盖分")
+                                .font(Theme.Fonts.headline)
+                            Spacer()
+                            Text("72")
+                                .font(.system(size: 36, weight: .bold))
+                                .foregroundColor(Theme.Colors.accent)
+                        }
+                        Text("胸部训练偏高，腘绳肌、小腿和下背覆盖不足。")
+                            .foregroundColor(Theme.Colors.textSecondary)
+                        Text("下一练建议：Legs 或腿后侧补强")
+                            .foregroundColor(Theme.Colors.accent)
+                        Text("实际评分只使用你最近 7 天保存在本机的训练记录。")
+                            .font(Theme.Fonts.caption)
+                            .foregroundColor(Theme.Colors.textMuted)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.Colors.surface)
+                    .cornerRadius(Theme.CornerRadius.medium)
+                }
+                .padding()
+            }
+            .background(Theme.Colors.background)
+            .navigationTitle("肌肉热力图示例")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+        }
+    }
 }

@@ -24,7 +24,8 @@ final class PRService {
 
         for we in workout.exercises {
             let exercise = try exerciseRepository.getExercise(by: we.exerciseId)
-            try evaluateExercise(workoutExercise: we, unit: exercise?.unit ?? .weight, workout: workout, events: &events)
+            let unit = exercise?.unit ?? resolvedUnit(for: we)
+            try evaluateExercise(workoutExercise: we, unit: unit, workout: workout, events: &events)
         }
 
         return events
@@ -77,7 +78,7 @@ final class PRService {
                 let key = we.exerciseId
                 let workingSets = completedSets.filter { $0.setType != .warmup }
                 let exercise = try exerciseRepository.getExercise(by: we.exerciseId)
-                let unit = exercise?.unit ?? .weight
+                let unit = exercise?.unit ?? resolvedUnit(for: we)
 
                 switch unit {
                 case .weight:
@@ -279,7 +280,7 @@ final class PRService {
             }
 
         case .duration:
-            // Duration - best working set by weight (stores seconds value)
+            // Duration - best working set by weight (stores minutes value)
             if let maxSet = workingSets.max(by: { $0.weight < $1.weight }), maxSet.weight > 0 {
                 let currentBest = try personalRecordRepository.getPersonalRecords(for: key)
                     .first { $0.prType == .duration }
@@ -306,6 +307,14 @@ final class PRService {
                 }
             }
         }
+    }
+
+    private func resolvedUnit(for workoutExercise: WorkoutExercise) -> ExerciseUnit {
+        ExerciseUnitResolver.unit(
+            forRecordExerciseId: workoutExercise.exerciseId,
+            exerciseName: workoutExercise.exerciseName,
+            bodyPart: workoutExercise.bodyPart
+        )
     }
 
     private func nextTempId() -> Int64 {

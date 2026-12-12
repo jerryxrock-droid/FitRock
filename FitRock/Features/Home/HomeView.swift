@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
+    @EnvironmentObject private var appState: AppState
     @StateObject private var viewModel = HomeViewModel()
     @State private var displayedMonth = Date()
     @State private var selectedDate: Date?
@@ -20,7 +21,7 @@ struct HomeView: View {
                 .padding()
             }
             .background(Theme.Colors.background)
-            .navigationTitle("FitRock")
+            .navigationTitle("RockFit")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     NavigationLink(destination: SettingsView()) {
@@ -88,7 +89,6 @@ struct HomeView: View {
                             isToday: Calendar.current.isDateInToday(date),
                             isSelected: selectedDate != nil && Calendar.current.isDate(date, inSameDayAs: selectedDate!),
                             hasWorkout: viewModel.hasWorkout(on: date),
-                            workoutBodyParts: viewModel.workoutBodyParts(on: date),
                             onTap: {
                                 if selectedDate != nil && Calendar.current.isDate(date, inSameDayAs: selectedDate!) {
                                     selectedDate = nil
@@ -134,8 +134,8 @@ struct HomeView: View {
             EmptyStateView(
                 icon: "figure.run",
                 title: "暂无训练记录",
-                message: "开始第一次训练吧！"
-            )
+                message: "这一天还没有训练记录。"
+            ) { appState.selectedTab = 1 }
         } else {
             ForEach(viewModel.selectedDateWorkouts) { workout in
                 WorkoutSummaryCard(workout: workout) {
@@ -156,8 +156,8 @@ struct HomeView: View {
             EmptyStateView(
                 icon: "figure.run",
                 title: "暂无训练记录",
-                message: "完成第一次训练后会显示最近 3 次训练"
-            )
+                message: "完成训练后，这里会显示最近记录。"
+            ) { appState.selectedTab = 1 }
         } else {
             ForEach(viewModel.recentWorkouts) { workout in
                 WorkoutSummaryCard(workout: workout) {
@@ -239,7 +239,6 @@ struct CalendarDayView: View {
     let isToday: Bool
     let isSelected: Bool
     let hasWorkout: Bool
-    let workoutBodyParts: [BodyPart]
     let onTap: () -> Void
 
     private let calendar = Calendar.current
@@ -247,34 +246,24 @@ struct CalendarDayView: View {
     var body: some View {
         Button(action: onTap) {
             ZStack {
-                if isSelected {
+                if hasWorkout || isSelected || isToday {
                     Circle()
-                        .fill(Theme.Colors.accent.opacity(0.3))
-                }
-
-                if isToday && !isSelected {
-                    Circle()
-                        .stroke(Theme.Colors.accent, lineWidth: 2)
-                }
-
-                if hasWorkout && !workoutBodyParts.isEmpty {
-                    HStack(spacing: 2) {
-                        ForEach(Array(workoutBodyParts.prefix(3).enumerated()), id: \.offset) { index, bp in
+                        .fill(hasWorkout ? Theme.Colors.accent : .clear)
+                        .overlay {
                             Circle()
-                                .fill(bp.themeColor)
-                                .frame(width: 6, height: 6)
+                                .strokeBorder(isSelected ? Theme.Colors.textPrimary : (isToday ? Theme.Colors.accent : .clear), lineWidth: 2)
                         }
-                    }
-                    .offset(y: 14)
                 }
 
                 Text("\(calendar.component(.day, from: date))")
                     .font(Theme.Fonts.body)
-                    .foregroundColor(isSelected ? .white : (isToday ? Theme.Colors.accent : Theme.Colors.textPrimary))
+                    .foregroundColor(hasWorkout ? Theme.Colors.onAccent : (isToday ? Theme.Colors.accent : Theme.Colors.textPrimary))
             }
             .frame(height: 40)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(hasWorkout ? "有训练记录" : "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -342,28 +331,23 @@ struct WorkoutSummaryCard: View {
     }
 }
 
-struct EmptyStateView: View {
+private struct EmptyStateView: View {
     let icon: String
     let title: String
     let message: String
+    let onTrain: () -> Void
 
     var body: some View {
-        VStack(spacing: Theme.Spacing.sm) {
-            Image(systemName: icon)
-                .font(.system(size: 40))
-                .foregroundColor(Theme.Colors.textMuted)
-            Text(title)
-                .font(Theme.Fonts.headline)
-                .foregroundColor(Theme.Colors.textPrimary)
-            Text(message)
-                .font(Theme.Fonts.caption)
-                .foregroundColor(Theme.Colors.textMuted)
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Label(title, systemImage: icon).font(Theme.Fonts.headline)
+            Text(message).font(.caption).foregroundColor(Theme.Colors.textSecondary)
+            Button("前往训练", action: onTrain)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, Theme.Spacing.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, Theme.Spacing.sm)
     }
 }
 
 #Preview {
-    HomeView()
+    HomeView().environmentObject(AppState())
 }
